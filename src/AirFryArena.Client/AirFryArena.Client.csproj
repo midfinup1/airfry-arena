@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.1" />
+    <PackageReference Include="ReactiveUI.Avalonia" Version="12.1.7" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AirFryArena.Core\AirFryArena.Core.csproj" />
+    <ProjectReference Include="..\AirFryArena.Simulation\AirFryArena.Simulation.csproj" />
+    <ProjectReference Include="..\AirFryArena.Rendering\AirFryArena.Rendering.csproj" />
+    <ProjectReference Include="..\AirFryArena.Network\AirFryArena.Network.csproj" />
+  </ItemGroup>
+</Project>
