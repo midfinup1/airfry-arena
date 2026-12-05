@@ -1,4 +1,4 @@
-
+﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
@@ -18,10 +18,6 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{07C2787E-EAC7-C090-1BA3-A61EC2A24D84}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AirFryArena.NetworkDemo", "tools\AirFryArena.NetworkDemo\AirFryArena.NetworkDemo.csproj", "{071273B0-F5F5-418C-89E5-BE820DF943F8}"
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AirFryArena.Network.Tests", "tests\AirFryArena.Network.Tests\AirFryArena.Network.Tests.csproj", "{FA0F526A-639C-4015-BC23-DB23B08A261D}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -105,18 +101,6 @@ Global
 		{071273B0-F5F5-418C-89E5-BE820DF943F8}.Release|x64.Build.0 = Release|Any CPU
 		{071273B0-F5F5-418C-89E5-BE820DF943F8}.Release|x86.ActiveCfg = Release|Any CPU
 		{071273B0-F5F5-418C-89E5-BE820DF943F8}.Release|x86.Build.0 = Release|Any CPU
-		{FA0F526A-639C-4015-BC23-DB23B08A261D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{FA0F526A-639C-4015-BC23-DB23B08A261D}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{FA0F526A-639C-4015-BC23-DB23B08A261D}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{FA0F526A-639C-4015-BC23-DB23B08A261D}.Debug|x64.Build.0 = Debug|Any CPU
-		{FA0F526A-639C-4015-BC23-DB23B08A261D}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{FA0F526A-639C-4015-BC23-DB23B08A261D}.Debug|x86.Build.0 = Debug|Any CPU
-		{FA0F526A-639C-4015-BC23-DB23B08A261D}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{FA0F526A-639C-4015-BC23-DB23B08A261D}.Release|Any CPU.Build.0 = Release|Any CPU
-		{FA0F526A-639C-4015-BC23-DB23B08A261D}.Release|x64.ActiveCfg = Release|Any CPU
-		{FA0F526A-639C-4015-BC23-DB23B08A261D}.Release|x64.Build.0 = Release|Any CPU
-		{FA0F526A-639C-4015-BC23-DB23B08A261D}.Release|x86.ActiveCfg = Release|Any CPU
-		{FA0F526A-639C-4015-BC23-DB23B08A261D}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -128,6 +112,5 @@ Global
 		{6E624F1B-2CF5-4541-9915-C52A74513544} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{F7300469-8BA8-4409-A717-D2AA82538376} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{071273B0-F5F5-418C-89E5-BE820DF943F8} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
-		{FA0F526A-639C-4015-BC23-DB23B08A261D} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

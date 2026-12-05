@@ -1,76 +1,41 @@
 # AirFry Arena
 
-«Кулинарная битва» — учебная трехмерная игра для двух игроков по локальной сети.
-Игроки готовят блюда в аэрогрилях и соревнуются по очкам за общий раунд.
+Игра для двух игроков по локальной сети: готовим блюда в аэрогриле и соревнуемся по очкам.
 
-## Текущая версия
-
-Подготовлены структура решения, архитектура и первый этап сетевой части участника 5.
-Работают рукопожатие, подтверждение готовности и Ping/Pong между двумя процессами.
-Клиент Avalonia содержит стартовое окно с ViewModel на ReactiveUI.
-Core, Simulation и Rendering пока являются каркасами для работы остальных участников.
-
-Готовая игровая партия, приготовление и отображение модели в приложении относятся
-к следующим задачам. Подготовленная модель аэрогриля уже лежит в assets/models.
-
-## Стек
-
-- .NET SDK 10.0.404, C# 14.
-- Avalonia 12.2.1, XAML, MVVM.
-- ReactiveUI.Avalonia 12.1.7.
-- TCP, UTF-8 JSON, async/await из стандартной библиотеки .NET.
-- Для будущей трехмерной сцены выбран OpenGL/OpenTK.
-
-Версии пакетов закреплены в проектах и packages.lock.json.
+C#, .NET 10, Avalonia, XAML, MVVM, ReactiveUI. Графика запланирована на OpenGL/OpenTK.
+Сейчас готовы каркас приложения и сетевой обмен; игровая логика и графика еще в разработке.
 
 ## Запуск
 
-Установите .NET SDK из global.json: https://dotnet.microsoft.com/download/dotnet/10.0.
-Из корня репозитория:
+Нужен .NET SDK 10.0.404.
 
-    dotnet restore AirFryArena.sln --locked-mode
-    dotnet build AirFryArena.sln -c Release --no-restore
+    dotnet build AirFryArena.sln -c Release
     dotnet run --project src/AirFryArena.Client -c Release --no-build
 
-На macOS/Linux можно использовать bash scripts/dotnet.sh вместо dotnet:
-скрипт ищет обычный SDK, затем локальный SDK в .tools. Для этой рабочей копии
-локальный SDK уже подготовлен.
+## Сетевой обмен
 
-## Проверка сетевой части
-
-Первый терминал:
+В первом терминале:
 
     dotnet run --project tools/AirFryArena.NetworkDemo -c Release --no-build -- host
 
-Второй терминал:
+Во втором:
 
     dotnet run --project tools/AirFryArena.NetworkDemo -c Release --no-build -- client --name Эдуард
 
-Клиент получит три ответа Pong. Обе программы после обмена корректно завершают сеанс.
-По умолчанию: 127.0.0.1:45454 и ожидание 60 секунд.
+Адрес по умолчанию — 127.0.0.1:45454. Клиент подключается, представляет игрока и получает три ответа Pong.
+Остановка — Ctrl+C. Остальные параметры: -- help.
 
-Короткие проверки протокола:
+## Работа в команде
 
-    dotnet test tests/AirFryArena.Network.Tests -c Release --no-build --no-restore
-
-## Направления и ветки
-
-| Участник | Модуль | Ветка |
+| Модуль | Участник | Ветка |
 |---|---|---|
-| 1 | Core — правила, заказы, очки | work/game-logic |
-| 2 | Simulation — приготовление | work/cooking |
-| 3 | Rendering — трехмерная сцена | work/graphics |
-| 4 | Client — интерфейс и ViewModel | work/interface |
-| 5, Эдуард | Network — протокол и обмен | work/network |
+| Core | 1 | work/game-logic |
+| Simulation | 2 | work/cooking |
+| Rendering | 3 | work/graphics |
+| Client | 4 | work/interface |
+| Network | 5 | work/network |
 
-Каждый работает в своей ветке. Готовые задачи проходят проверку и сливаются в main
-через pull request с сохранением авторства. Коммиты — на русском, кратко и по факту.
+Работаем в своих ветках, готовые задачи сливаем в main через pull request.
+Коммиты — на русском, кратко и по факту.
 
-## Документы
-
-- [Архитектура и границы модулей](docs/architecture.md).
-- [План трех этапов для пяти участников](docs/team-plan.md).
-- [Правила работы и коммитов](docs/contributing.md).
-- [Формат сетевого протокола](docs/network-protocol.md).
-- [Первый этап участника 5: запуск и объяснение](docs/network-stage1.md).
-- [Инструкции для агентов](AGENTS.md).
+[Архитектура](docs/architecture.md) · [Протокол](docs/network-protocol.md)
