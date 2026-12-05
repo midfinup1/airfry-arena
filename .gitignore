@@ -1,0 +1,24 @@
+# .NET
+**/bin/
+**/obj/
+**/TestResults/
+**/coverage/
+*.trx
+*.coverage
+
+# Local tooling
+.tools/
+.dotnet/
+.nuget/
+.artifacts/
+.avalonia-build-tasks/
+
+# IDE
+.vs/
+.idea/
+*.user
+*.suo
+
+# OS
+.DS_Store
+Thumbs.db
