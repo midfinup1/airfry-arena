@@ -35,7 +35,5 @@ C#, .NET 10, Avalonia, XAML, MVVM, ReactiveUI. Графика запланиро
 | Client | 4 | work/interface |
 | Network | 5 | work/network |
 
-Работаем в своих ветках, готовые задачи сливаем в main через pull request.
-Коммиты — на русском, кратко и по факту.
 
 [Архитектура](docs/architecture.md) · [Протокол](docs/network-protocol.md)
