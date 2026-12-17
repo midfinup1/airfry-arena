@@ -10,7 +10,7 @@
 
         <StackPanel IsVisible="{Binding IsGuest}" Spacing="4">
             <TextBlock Text="Адрес ведущего" />
-            <TextBox Text="{Binding Address}" Watermark="Например, 192.168.1.10"
+            <TextBox Text="{Binding Address}" PlaceholderText="Например, 192.168.1.10"
                      IsEnabled="{Binding !IsBusy}" />
         </StackPanel>
 
