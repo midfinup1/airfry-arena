@@ -127,9 +127,10 @@ public sealed class SceneRenderer : IDisposable
 
     private void UpdateCamera(float aspect, float eased)
     {
-        var target = Vector3.Lerp(new(0, 1.65f, .25f), new(0, 1.55f, 1.1f), eased);
-        var direction = Vector3.Normalize(Vector3.Lerp(new(.38f, .36f, 1), new(.05f, 3.2f, 1), eased));
-        float distance = (7.65f + 2.25f * eased) / Math.Min(1, aspect);
+        var basketCenter = (SlotCenter(0, BasketTravel) + SlotCenter(5, BasketTravel)) / 2;
+        var target = Vector3.Lerp(new(0, 1.65f, .25f), basketCenter, eased);
+        var direction = Vector3.Normalize(Vector3.Lerp(new(.38f, .36f, 1), new(0, 3.2f, 1), eased));
+        float distance = float.Lerp(7.65f, 3.35f, eased) / Math.Min(1, aspect);
         var eye = target + direction * distance;
         GL.Uniform3(_eye, eye.X, eye.Y, eye.Z);
         var view = Matrix4x4.CreateLookAt(eye, target, Vector3.UnitY);
