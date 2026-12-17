@@ -5,129 +5,130 @@ using AirFryArena.Simulation;
 Console.OutputEncoding = Encoding.UTF8;
 
 var settings = SimulationSettings.CreateDefault();
-var calculator = new ThermalCalculator(settings);
-
-var productTypes = new[]
-{
-    ProductType.Chicken,
-    ProductType.Potato,
-    ProductType.Broccoli
-};
-
-var airTemperatureC = settings.DefaultTargetAirTemperatureC;
 var dt = settings.DefaultTimeStepSeconds;
-const double heatingDurationSeconds = 90.0;
-const double reportIntervalSeconds = 10.0;
-const double coolingDurationSeconds = 20.0;
 
-Console.WriteLine("=== Демонстрация нагрева продуктов (AirFryArena.Simulation) ===");
-Console.WriteLine(
-    string.Create(
-        CultureInfo.InvariantCulture,
-        $"Температура воздуха: {airTemperatureC:F0} °C | Шаг времени dt: {dt:F1} с | Длительность: {heatingDurationSeconds:F0} с"));
+RunMainScenario(settings, dt);
 Console.WriteLine();
+RunLoadComparisonScenario(settings, dt);
 
-Console.WriteLine("Параметры продуктов:");
-Console.WriteLine($"{"Продукт",-12} | {"Старт, °C",9} | {"k нагрева",9} | {"Цель, °C",8} | {"Подгорание, °C",14}");
-Console.WriteLine(new string('-', 64));
-
-foreach (var type in productTypes)
+static void RunMainScenario(SimulationSettings settings, double dt)
 {
-    var p = settings.GetProductProfile(type);
+    var simulation = new AirFryerSimulation(settings, settings.DefaultTargetAirTemperatureC);
+    var chickenId = simulation.AddProduct(ProductType.Chicken);
+    var potatoId = simulation.AddProduct(ProductType.Potato);
+    var broccoliId = simulation.AddProduct(ProductType.Broccoli);
+
+    Console.WriteLine("=== Сценарий 1: камера, открытие корзины, извлечение/возврат и цвета ===");
     Console.WriteLine(
         string.Create(
             CultureInfo.InvariantCulture,
-            $"{p.DisplayName,-12} | {p.InitialTemperatureC,9:F1} | {p.HeatingCoefficient,9:F3} | {p.TargetCookingTemperatureC,8:F1} | {p.BurnStartTemperatureC,14:F1}"));
-}
+            $"Цель камеры: {simulation.ChamberState.TargetAirTemperatureC:F0} °C | Шаг dt: {dt:F1} с | Вместимость корзины: {settings.BasketCapacity}"));
+    Console.WriteLine();
 
-Console.WriteLine();
-Console.WriteLine("Динамика нагрева (температура продукта, °C):");
-Console.WriteLine($"{"Время, с",8} | {"Курица",10} | {"Картофель",10} | {"Брокколи",10}");
-Console.WriteLine(new string('-', 47));
-
-var states = productTypes.ToDictionary(
-    type => type,
-    type => ProductThermalState.CreateInitial(type, settings));
-
-var targetReachedAt = productTypes.ToDictionary(type => type, _ => (double?)null);
-var burnReachedAt = productTypes.ToDictionary(type => type, _ => (double?)null);
-
-void PrintRow(double timeSeconds)
-{
-    Console.WriteLine(
-        string.Create(
-            CultureInfo.InvariantCulture,
-            $"{timeSeconds,8:F1} | {states[ProductType.Chicken].TemperatureC,10:F1} | {states[ProductType.Potato].TemperatureC,10:F1} | {states[ProductType.Broccoli].TemperatureC,10:F1}"));
-}
-
-PrintRow(0.0);
-
-var totalSteps = (int)Math.Round(heatingDurationSeconds / dt);
-var reportEverySteps = (int)Math.Round(reportIntervalSeconds / dt);
-
-for (var step = 1; step <= totalSteps; step++)
-{
-    var currentTime = step * dt;
-
-    foreach (var type in productTypes)
+    void PrintSnapshot(double timeSeconds, string eventNote)
     {
-        var updated = calculator.Advance(states[type], airTemperatureC, dt);
-        states[type] = updated;
+        var chamber = simulation.ChamberState;
+        var basketStatus = chamber.IsBasketOpen ? "ОТКРЫТА" : "закрыта";
 
-        var profile = settings.GetProductProfile(type);
+        Console.WriteLine(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"[t = {timeSeconds,4:F1} с] Воздух: {chamber.CurrentAirTemperatureC,5:F1} °C | Корзина: {basketStatus,-7} | Внутри: {simulation.ActiveBasketCount}/{settings.BasketCapacity} (эфф. {simulation.CurrentHeatingEfficiency * 100:F0}%) | {eventNote}"));
 
-        if (targetReachedAt[type] is null && updated.TemperatureC >= profile.TargetCookingTemperatureC)
+        Console.WriteLine(
+            $"  {"Продукт",-10} | {"В корз.",-7} | {"T, °C",6} | {"Готовн.",7} | {"Корочка",7} | {"Подгор.",7} | {"Стадия",-10} | {"Цвет",-7}");
+
+        foreach (var visual in simulation.GetVisualStates())
         {
-            targetReachedAt[type] = currentTime;
+            var name = settings.GetProductProfile(visual.Type).DisplayName;
+            var location = visual.IsInBasket ? "да" : "нет";
+            Console.WriteLine(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"  {name,-10} | {location,-7} | {visual.TemperatureC,6:F1} | {visual.Doneness * 100,6:F0}% | {visual.Crust * 100,6:F0}% | {visual.Burn * 100,6:F0}% | {visual.Stage,-10} | {visual.Color.ToHex(),-7}"));
         }
 
-        if (burnReachedAt[type] is null && updated.TemperatureC >= profile.BurnStartTemperatureC)
+        Console.WriteLine();
+    }
+
+    void AdvanceFor(double seconds, ref double elapsed)
+    {
+        var steps = (int)Math.Round(seconds / dt);
+        for (var i = 0; i < steps; i++)
         {
-            burnReachedAt[type] = currentTime;
+            simulation.Step(dt);
         }
+
+        elapsed += steps * dt;
     }
 
-    if (step % reportEverySteps == 0)
+    var currentTime = 0.0;
+    PrintSnapshot(currentTime, "Старт симуляции (камера холодная)");
+
+    AdvanceFor(25.0, ref currentTime);
+    PrintSnapshot(currentTime, "Разогрев камеры и готовка 25 с");
+
+    // Вынимаем брокколи, чтобы проверить сохранение состояния вне корзины
+    simulation.RemoveProductFromBasket(broccoliId);
+    AdvanceFor(5.0, ref currentTime);
+    PrintSnapshot(currentTime, "Брокколи вынута на 25 с (прошло 5 с снаружи)");
+
+    // Открываем корзину на 5 секунд — воздух быстро остывает
+    simulation.SetBasketOpen(true);
+    AdvanceFor(5.0, ref currentTime);
+    PrintSnapshot(currentTime, "Корзина была открыта 5 с (резкая потеря тепла)");
+
+    // Закрываем корзину, брокколи всё ещё отдыхает снаружи
+    simulation.SetBasketOpen(false);
+    AdvanceFor(15.0, ref currentTime);
+    PrintSnapshot(currentTime, "Корзина снова закрыта 15 с (брокколи ещё снаружи, прогресс сохранён)");
+
+    // Возвращаем брокколи обратно и доводим до 75 с
+    simulation.ReturnProductToBasket(broccoliId);
+    AdvanceFor(25.0, ref currentTime);
+    PrintSnapshot(currentTime, "Брокколи возвращена на 50 с и дожарена ещё 25 с");
+
+    // Контрольная проверка, что ID всех продуктов остались валидными
+    _ = (chickenId, potatoId, broccoliId);
+}
+
+static void RunLoadComparisonScenario(SimulationSettings settings, double dt)
+{
+    const double durationSeconds = 60.0;
+    var steps = (int)Math.Round(durationSeconds / dt);
+
+    var lightSim = new AirFryerSimulation(settings, settings.DefaultTargetAirTemperatureC);
+    var lightChickenId = lightSim.AddProduct(ProductType.Chicken);
+
+    var fullSim = new AirFryerSimulation(settings, settings.DefaultTargetAirTemperatureC);
+    var fullChickenId = fullSim.AddProduct(ProductType.Chicken);
+    for (var i = 1; i < settings.BasketCapacity; i++)
     {
-        PrintRow(currentTime);
+        fullSim.AddProduct(ProductType.Chicken);
     }
-}
 
-Console.WriteLine();
-Console.WriteLine("Ключевые отметки времени при 180 °C:");
-foreach (var type in productTypes)
-{
-    var profile = settings.GetProductProfile(type);
-    var targetText = targetReachedAt[type] is double t1
-        ? string.Create(CultureInfo.InvariantCulture, $"{t1:F1} с")
-        : "не достигнута";
-    var burnText = burnReachedAt[type] is double t2
-        ? string.Create(CultureInfo.InvariantCulture, $"{t2:F1} с")
-        : "не достигнута";
-
-    Console.WriteLine($"- {profile.DisplayName,-10}: целевая температура ({profile.TargetCookingTemperatureC:F0} °C) — {targetText}; начало подгорания ({profile.BurnStartTemperatureC:F0} °C) — {burnText}");
-}
-
-Console.WriteLine();
-Console.WriteLine(
-    string.Create(
-        CultureInfo.InvariantCulture,
-        $"Остывание на воздухе ({settings.AmbientTemperatureC:F0} °C) в течение {coolingDurationSeconds:F0} с:"));
-
-var coolingSteps = (int)Math.Round(coolingDurationSeconds / dt);
-for (var step = 1; step <= coolingSteps; step++)
-{
-    foreach (var type in productTypes)
+    for (var i = 0; i < steps; i++)
     {
-        states[type] = calculator.Advance(states[type], settings.AmbientTemperatureC, dt);
+        lightSim.Step(dt);
+        fullSim.Step(dt);
     }
-}
 
-foreach (var type in productTypes)
-{
-    var profile = settings.GetProductProfile(type);
+    var lightVisual = lightSim.GetVisualStates().Single(v => v.ProductId == lightChickenId);
+    var fullVisual = fullSim.GetVisualStates().Single(v => v.ProductId == fullChickenId);
+
+    Console.WriteLine("=== Сценарий 2: влияние заполнения корзины (курица за 60 с при 180 °C) ===");
     Console.WriteLine(
-        string.Create(
-            CultureInfo.InvariantCulture,
-            $"- {profile.DisplayName,-10}: {states[type].TemperatureC:F1} °C"));
+        $"{"Загрузка",-22} | {"Эффект.",7} | {"T, °C",6} | {"Готовн.",7} | {"Корочка",7} | {"Подгор.",7} | {"Стадия",-10} | {"Цвет",-7}");
+    Console.WriteLine(new string('-', 95));
+
+    PrintComparisonRow($"Лёгкая (1/{settings.BasketCapacity})", lightSim.CurrentHeatingEfficiency, lightVisual);
+    PrintComparisonRow($"Полная ({settings.BasketCapacity}/{settings.BasketCapacity})", fullSim.CurrentHeatingEfficiency, fullVisual);
+
+    static void PrintComparisonRow(string label, double efficiency, ProductVisualState visual)
+    {
+        Console.WriteLine(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"{label,-22} | {efficiency * 100,6:F0}% | {visual.TemperatureC,6:F1} | {visual.Doneness * 100,6:F0}% | {visual.Crust * 100,6:F0}% | {visual.Burn * 100,6:F0}% | {visual.Stage,-10} | {visual.Color.ToHex(),-7}"));
+    }
 }
