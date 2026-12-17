@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <EmbeddedResource Include="../../assets/models/airfryer.glb" LogicalName="airfryer.glb" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\AirFryArena.Core\AirFryArena.Core.csproj" />

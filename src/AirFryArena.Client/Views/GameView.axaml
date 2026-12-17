@@ -69,7 +69,7 @@
                 BorderThickness="1" BorderBrush="#55888888" Background="#14202A">
             <Grid RowDefinitions="Auto,*,Auto,Auto">
                 <TextBlock Text="{Binding BasketText}" Foreground="#CCFFFFFF" FontSize="15" />
-                <views:AirFryerSceneControl Grid.Row="1" x:Name="Scene" Margin="0,8" />
+                <views:AirFryerSceneControl Grid.Row="1" x:Name="Scene" BasketOpen="{Binding BasketOpen}" Margin="0,8" />
                 <ItemsControl Grid.Row="1" ItemsSource="{Binding Slots}" Margin="0,8"
                               IsVisible="{Binding !#Scene.Ready}">
                     <ItemsControl.ItemsPanel>

@@ -12,7 +12,11 @@ public sealed class SceneRenderer : IDisposable
     private int _model;
     private int _tint;
     private Matrix4x4 _camera;
-    private Mesh _cube;
+    private Mesh _body;
+    private Mesh _basket;
+    private float _travel;
+    private readonly System.Diagnostics.Stopwatch _clock = new();
+    public bool IsMoving { get; private set; }
     private readonly record struct Mesh(int Buffer, int Count);
 
     public void Initialize(bool es)
@@ -49,19 +53,10 @@ public sealed class SceneRenderer : IDisposable
         _transform = GL.GetUniformLocation(_program, "transform");
         _model = GL.GetUniformLocation(_program, "model");
         _tint = GL.GetUniformLocation(_program, "tint");
-        var data = new List<float>();
-        foreach (var n in new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ })
-        {
-            var a = new Vector3(n.Z, n.X, n.Y);
-            var b = Vector3.Cross(n, a);
-            foreach (var face in new[] { n, -n })
-            foreach (var v in new[] { a+b, a-b, -a-b, -a-b, -a+b, a+b })
-            {
-                var point = face + v;
-                data.AddRange([point.X, point.Y, point.Z, face.X, face.Y, face.Z, 1, .62f, .22f]);
-            }
-        }
-        _cube = Upload(data.ToArray());
+        var model = AirFryerModel.Load();
+        _body = Upload(model.Body);
+        _basket = Upload(model.Basket);
+        _clock.Start();
     }
 
     private void Attach(ShaderType type, string source)
@@ -87,7 +82,7 @@ public sealed class SceneRenderer : IDisposable
         return new Mesh(buffer, vertices.Length / 9);
     }
 
-    public void Render(int framebuffer, int width, int height)
+    public void Render(int framebuffer, int width, int height, bool open)
     {
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, framebuffer);
         GL.Viewport(0, 0, width, height);
@@ -97,9 +92,19 @@ public sealed class SceneRenderer : IDisposable
         GL.UseProgram(_program);
         for (int i = 0; i < 3; i++) GL.EnableVertexAttribArray(i);
         float aspect = (float)width / height;
-        var view = Matrix4x4.CreateLookAt(new Vector3(3, 3, 5) / Math.Min(1, aspect), Vector3.Zero, Vector3.UnitY);
+        float dt = Math.Min(.1f, (float)_clock.Elapsed.TotalSeconds);
+        _clock.Restart();
+        _travel = Math.Clamp(_travel + (open ? dt : -dt) / .48f, 0, 1);
+        IsMoving = _travel != (open ? 1f : 0f);
+        float eased = _travel * _travel * (3 - 2 * _travel);
+        float slide = 1.89f * eased;
+        var target = Vector3.Lerp(new(0, 1.65f, .25f), new(0, 1.55f, 1.1f), eased);
+        var direction = Vector3.Normalize(Vector3.Lerp(new(.38f, .36f, 1), new(.08f, 1.8f, 1), eased));
+        float distance = (7.65f + 2.25f * eased) / Math.Min(1, aspect);
+        var view = Matrix4x4.CreateLookAt(target + direction * distance, target, Vector3.UnitY);
         _camera = view * Matrix4x4.CreatePerspectiveFieldOfView(.65f, aspect, .1f, 100);
-        Draw(_cube, Matrix4x4.Identity, Vector3.One);
+        Draw(_body, Matrix4x4.Identity, Vector3.One);
+        Draw(_basket, Matrix4x4.CreateTranslation(0, 0, slide), Vector3.One);
         for (int i = 0; i < 3; i++) GL.DisableVertexAttribArray(i);
         GL.BindBuffer(BufferTarget.ArrayBuffer, 0);
         GL.UseProgram(0);

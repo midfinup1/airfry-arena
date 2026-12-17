@@ -1,4 +1,5 @@
 using Avalonia;
+using AirFryArena.Client.ViewModels;
 using Avalonia.Controls;
 using Avalonia.OpenGL;
 using Avalonia.OpenGL.Controls;
@@ -23,6 +24,21 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
         private set => SetValue(ReadyProperty, value);
     }
 
+    public static readonly StyledProperty<bool> BasketOpenProperty =
+        AvaloniaProperty.Register<AirFryerSceneControl, bool>(nameof(BasketOpen));
+
+    public bool BasketOpen
+    {
+        get => GetValue(BasketOpenProperty);
+        set => SetValue(BasketOpenProperty, value);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == BasketOpenProperty) RequestNextFrameRendering();
+    }
+
     private SceneRenderer? _scene;
 
     protected override void OnOpenGlInit(GlInterface gl)
@@ -37,7 +53,8 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
         var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
         var size = PixelSize.FromSize(Bounds.Size, scale);
         if (_scene == null || size.Width <= 0 || size.Height <= 0) return;
-        _scene.Render(fb, size.Width, size.Height);
+        _scene.Render(fb, size.Width, size.Height, BasketOpen);
+        if (_scene.IsMoving) RequestNextFrameRendering();
         Ready = true;
     }
 
