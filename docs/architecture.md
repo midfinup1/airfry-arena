@@ -8,7 +8,8 @@
 | Client | XAML, ViewModel, ReactiveUI и связь модулей | Все остальные модули |
 | Network | Сообщения и TCP-соединение | Стандартная библиотека .NET |
 
-Core, Simulation и Rendering пока содержат каркасы проектов. В Client есть стартовое окно.
+Core, Simulation и Rendering пока содержат каркасы проектов. Client содержит все экраны игры,
+см. [описание интерфейса](client.md).
 Рабочая сетевая демонстрация находится в tools/AirFryArena.NetworkDemo.
 
 ## Обработка действий
