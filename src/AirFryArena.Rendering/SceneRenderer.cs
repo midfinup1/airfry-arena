@@ -12,6 +12,9 @@ public sealed class SceneRenderer : IDisposable
     private int _model;
     private int _tint;
     private Matrix4x4 _camera;
+    private readonly Dictionary<FoodKind, Mesh> _food = [];
+    private Mesh _bone;
+    private Mesh _ring;
     private Mesh _body;
     private Mesh _basket;
     private float _travel;
@@ -56,6 +59,10 @@ public sealed class SceneRenderer : IDisposable
         var model = AirFryerModel.Load();
         _body = Upload(model.Body);
         _basket = Upload(model.Basket);
+        foreach (FoodKind kind in Enum.GetValues<FoodKind>())
+            _food.Add(kind, Upload(Ingredients.Create(kind)));
+        _bone = Upload(Ingredients.Bone());
+        _ring = Upload(Ingredients.Ring());
         _clock.Start();
     }
 
@@ -82,7 +89,7 @@ public sealed class SceneRenderer : IDisposable
         return new Mesh(buffer, vertices.Length / 9);
     }
 
-    public void Render(int framebuffer, int width, int height, bool open)
+    public void Render(int framebuffer, int width, int height, bool open, Portion?[] slots)
     {
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, framebuffer);
         GL.Viewport(0, 0, width, height);
@@ -99,17 +106,30 @@ public sealed class SceneRenderer : IDisposable
         float eased = _travel * _travel * (3 - 2 * _travel);
         float slide = 1.89f * eased;
         var target = Vector3.Lerp(new(0, 1.65f, .25f), new(0, 1.55f, 1.1f), eased);
-        var direction = Vector3.Normalize(Vector3.Lerp(new(.38f, .36f, 1), new(.08f, 1.8f, 1), eased));
+        var direction = Vector3.Normalize(Vector3.Lerp(new(.38f, .36f, 1), new(.05f, 3.2f, 1), eased));
         float distance = (7.65f + 2.25f * eased) / Math.Min(1, aspect);
         var view = Matrix4x4.CreateLookAt(target + direction * distance, target, Vector3.UnitY);
         _camera = view * Matrix4x4.CreatePerspectiveFieldOfView(.65f, aspect, .1f, 100);
         Draw(_body, Matrix4x4.Identity, Vector3.One);
         Draw(_basket, Matrix4x4.CreateTranslation(0, 0, slide), Vector3.One);
+        for (int i = 0; i < slots.Length; i++)
+        {
+            var center = SlotCenter(i, slide);
+            Draw(_ring, Matrix4x4.CreateTranslation(center), new(.43f, .5f, .55f));
+            if (slots[i] is not { } item) continue;
+            var model = Matrix4x4.CreateRotationZ(item.Flipped ? MathF.PI : 0) *
+                Matrix4x4.CreateTranslation(center + new Vector3(0, .16f, 0));
+            Draw(_food[item.Kind], model, item.Color);
+            if (item.Kind == FoodKind.Chicken) Draw(_bone, model, new(.99f, .91f, .78f));
+        }
         for (int i = 0; i < 3; i++) GL.DisableVertexAttribArray(i);
         GL.BindBuffer(BufferTarget.ArrayBuffer, 0);
         GL.UseProgram(0);
         GL.Disable(EnableCap.DepthTest);
     }
+
+    private static Vector3 SlotCenter(int i, float slide) =>
+        new((i % 3 - 1) * .62f, .5f, slide + (i / 3 == 0 ? -.34f : .46f));
 
     private void Draw(Mesh mesh, Matrix4x4 model, Vector3 tint)
     {
