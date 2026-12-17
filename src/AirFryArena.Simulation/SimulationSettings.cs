@@ -16,6 +16,18 @@ public sealed class SimulationSettings
     public int BasketCapacity { get; init; } = 6;
     public double MaxLoadHeatingPenalty { get; init; } = 0.35;
 
+    // Пороги и базовые скорости готовности, корочки и подгорания
+    public double CookingStartTemperatureC { get; init; } = 60.0;
+    public double CrustStartTemperatureC { get; init; } = 110.0;
+    public double BurnTemperatureSpanC { get; init; } = 15.0;
+    public double BaseCookingRatePerSecond { get; init; } = 0.025;
+    public double BaseCrustRatePerSecond { get; init; } = 0.035;
+    public double BaseBurnRatePerSecond { get; init; } = 0.040;
+    public double CookingStartedDonenessThreshold { get; init; } = 0.05;
+    public double ReadyDonenessThreshold { get; init; } = 0.85;
+    public double OvercookedBurnThreshold { get; init; } = 0.25;
+    public double BurntThreshold { get; init; } = 0.65;
+
     public required IReadOnlyDictionary<ProductType, ProductThermalProfile> Products { get; init; }
 
     public ProductThermalProfile GetProductProfile(ProductType type)
