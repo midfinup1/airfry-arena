@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:AirFryArena.Client.ViewModels"
+             xmlns:views="using:AirFryArena.Client.Views"
              xmlns:net="using:AirFryArena.Network.Protocol"
              x:Class="AirFryArena.Client.Views.GameView"
              x:DataType="vm:GameViewModel">
@@ -64,13 +65,13 @@
             </Grid>
         </Border>
 
-        <!-- Область сцены. Пока трёхмерная графика (участник 3) не подключена,
-             корзина показана схемой; выбор передаётся в те же методы ViewModel. -->
         <Border Grid.Row="1" Margin="0,12,12,0" CornerRadius="8" Padding="12"
                 BorderThickness="1" BorderBrush="#55888888" Background="#14202A">
             <Grid RowDefinitions="Auto,*,Auto,Auto">
                 <TextBlock Text="{Binding BasketText}" Foreground="#CCFFFFFF" FontSize="15" />
-                <ItemsControl Grid.Row="1" ItemsSource="{Binding Slots}" Margin="0,8">
+                <views:AirFryerSceneControl Grid.Row="1" x:Name="Scene" Margin="0,8" />
+                <ItemsControl Grid.Row="1" ItemsSource="{Binding Slots}" Margin="0,8"
+                              IsVisible="{Binding !#Scene.Ready}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <UniformGrid Columns="3" Rows="2" />
