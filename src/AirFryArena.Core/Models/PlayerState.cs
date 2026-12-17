@@ -2,11 +2,14 @@ namespace AirFryArena.Core.Models;
 
 public class Basket
 {
-    public const int DefaultSlotCount = 4; // Фиксированные места в корзине
+    public const int DefaultSlotCount = 6;
+    public const double MinTemperature = 80;
+    public const double MaxTemperature = 200;
+    public const double DefaultTemperature = 180;
 
     public bool IsOpen { get; set; }
     public double AirTemperature { get; set; } = 20.0;
-    public double TargetTemperature { get; set; } = 180.0;
+    public double TargetTemperature { get; set; } = DefaultTemperature;
 
     // Фиксированный массив слотов (null = место свободно)
     public Product?[] Slots { get; init; } = new Product?[DefaultSlotCount];
