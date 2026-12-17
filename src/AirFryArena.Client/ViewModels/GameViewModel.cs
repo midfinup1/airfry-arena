@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using AirFryArena.Client.Game;
 using AirFryArena.Client.Services;
 using AirFryArena.Network.Protocol;
+using Basket = AirFryArena.Core.Models.Basket;
 using ReactiveUI;
 using ReactiveUI.Primitives;
 using ReactiveUI.Primitives.Signals;
@@ -24,7 +25,7 @@ public class GameViewModel : ViewModelBase
     private int _orderNumber;
     private bool _basketOpen;
     private double _airTemperature;
-    private double _targetTemperature = 180;
+    private double _targetTemperature = Basket.DefaultTemperature;
     private bool _hasState;
     private IngredientViewModel? _selectedIngredient;
     private int? _selectedSlot;
@@ -69,7 +70,7 @@ public class GameViewModel : ViewModelBase
         PlateClickCommand = ReactiveCommand.Create<IngredientViewModel>(item => SelectIngredient(item.Id));
         ExitCommand = ReactiveCommand.Create(() => _main.LeaveMatch("Вы вышли из партии."));
 
-        for (var index = 0; index < PracticeRound.SlotCount; index++)
+        for (var index = 0; index < Basket.DefaultSlotCount; index++)
             Slots.Add(new SlotViewModel(index));
 
         // Температура отправляется после того, как игрок перестал двигать ползунок.
@@ -169,8 +170,8 @@ public class GameViewModel : ViewModelBase
         set => this.RaiseAndSetIfChanged(ref _targetTemperature, value);
     }
 
-    public double MinTemperature => PracticeRound.MinTemperature;
-    public double MaxTemperature => PracticeRound.MaxTemperature;
+    public double MinTemperature => Basket.MinTemperature;
+    public double MaxTemperature => Basket.MaxTemperature;
 
     public int FreeSlots => Slots.Count(slot => slot.IsEmpty);
     public int PlateCount => Plate.Count;

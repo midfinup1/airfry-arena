@@ -8,8 +8,7 @@
 | Client | XAML, ViewModel, ReactiveUI и связь модулей | Все остальные модули |
 | Network | Сообщения и TCP-соединение | Стандартная библиотека .NET |
 
-Core, Simulation и Rendering пока содержат каркасы проектов. Client содержит все экраны игры,
-см. [описание интерфейса](client.md).
+В [интерфейсе](client.md) пока используется схема корзины из шести мест.
 Рабочая сетевая демонстрация находится в tools/AirFryArena.NetworkDemo.
 
 ## Обработка действий
@@ -52,7 +51,9 @@ IMessageConnection предоставляет отправку и получен
 Ведущий последовательно вызывает Start, Advance, Apply и Snapshot у IHostedRound.
 Advance получает время с предыдущего шага. Apply возвращает null при успехе или причину отказа.
 Когда Result заполнен, последний снимок и итог уходят клиенту.
-Пока эти методы реализует DemoRound из NetworkDemo. Для игры нужен адаптер Core и Simulation.
+В игре их реализует CoreRound. Он переводит PlayerAction в GameCommand и передаёт
+команду в GameRulesService. CookingSimulator обновляет продукты прямо в состоянии Core.
+В консольном NetworkDemo остаётся отдельный упрощённый DemoRound.
 
 ## Модель аэрогриля
 

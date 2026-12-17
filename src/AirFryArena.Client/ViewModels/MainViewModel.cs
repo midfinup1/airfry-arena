@@ -42,7 +42,7 @@ public class MainViewModel : ViewModelBase
 
     public void StartPractice()
     {
-        var match = BeginMatch(new LocalGameSession(PlayerName, new PracticeRound(RoundDuration)));
+        var match = BeginMatch(new LocalGameSession(PlayerName, new CoreRound(RoundDuration)));
         Navigate(new GameViewModel(this, match));
         match.Start();
         WatchCompletion(match);

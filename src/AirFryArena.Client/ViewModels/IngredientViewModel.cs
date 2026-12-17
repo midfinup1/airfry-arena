@@ -1,5 +1,6 @@
 using AirFryArena.Client.Game;
 using AirFryArena.Network.Protocol;
+using AirFryArena.Simulation;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using ReactiveUI;
@@ -24,14 +25,18 @@ public class IngredientViewModel(Guid id, IngredientKind kind) : ViewModelBase
     public double Burn => _details?.Burn ?? 0;
     public bool Flipped => _details?.Flipped ?? false;
 
-    public string DonenessText => $"{Math.Min(Doneness, 1.5) * 100:0}%";
+    private static readonly ProductCookingCalculator Cooking = new(SimulationSettings.CreateDefault());
 
-    public string StateText => Burn >= 1 ? "Сгорело"
-        : Burn > 0.3 ? "Подгорает"
-        : Doneness >= 1 ? "Готово"
-        : Doneness >= 0.9 ? "Почти готово"
-        : Doneness > 0.02 ? "Готовится"
-        : "Сырое";
+    public string DonenessText => $"{Math.Floor(Doneness * 100):0}%";
+
+    public string StateText => Cooking.DetermineStage(Doneness, Burn) switch
+    {
+        ProductStage.Ready => "Готово",
+        ProductStage.Overcooked => "Пережарено",
+        ProductStage.Burnt => "Сгорело",
+        ProductStage.Cooking => "Готовится",
+        _ => "Сырое"
+    };
 
     // Цвет меняется от сырого к готовому и к подгоревшему.
     public IBrush Brush => new ImmutableSolidColorBrush(ColorFor(Kind, Doneness, Burn));
