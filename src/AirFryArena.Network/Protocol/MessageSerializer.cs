@@ -46,7 +46,7 @@ public static class MessageSerializer
         return envelope;
     }
 
-    private static void Validate(ProtocolEnvelope envelope)
+    internal static void Validate(ProtocolEnvelope envelope)
     {
         ArgumentNullException.ThrowIfNull(envelope);
         if (envelope.ProtocolVersion != ProtocolEnvelope.CurrentVersion)
