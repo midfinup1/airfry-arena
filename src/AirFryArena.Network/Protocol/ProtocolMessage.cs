@@ -21,6 +21,7 @@ public sealed record ClientHello(
 public sealed record ServerHello(
     [property: JsonRequired] Guid SessionId,
     [property: JsonRequired] Guid PlayerId,
+    [property: JsonRequired] Guid HostId,
     [property: JsonRequired] string HostName) : ProtocolMessage;
 
 public sealed record PlayerReady(
@@ -34,10 +35,20 @@ public sealed record PlayerAction(
     double? Temperature = null,
     IngredientKind? Ingredient = null) : ProtocolMessage;
 
-// Содержимое State согласуется с Core при подключении настоящей игровой сессии.
+public sealed record PlayerState(
+    [property: JsonRequired] Guid PlayerId,
+    [property: JsonRequired] int Score,
+    [property: JsonRequired] string Order,
+    JsonElement? Details = null);
+
+public sealed record RoundState(
+    [property: JsonRequired] int RemainingMilliseconds,
+    [property: JsonRequired] PlayerState Host,
+    [property: JsonRequired] PlayerState Guest);
+
 public sealed record StateSnapshot(
     [property: JsonRequired] long Sequence,
-    [property: JsonRequired] JsonElement State) : ProtocolMessage;
+    [property: JsonRequired] RoundState State) : ProtocolMessage;
 
 public sealed record MatchFinished(
     [property: JsonRequired] Guid? WinnerPlayerId,

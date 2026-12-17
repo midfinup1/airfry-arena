@@ -71,7 +71,7 @@ internal static class Program
         }
         var sessionId = Guid.NewGuid();
         var playerId = Guid.NewGuid();
-        await connection.SendAsync(new ServerHello(sessionId, playerId, options.Name), token);
+        await connection.SendAsync(new ServerHello(sessionId, playerId, Guid.NewGuid(), options.Name), token);
         Console.WriteLine($"Клиент: {hello.PlayerName}; сессия: {sessionId}");
         while (await connection.ReceiveAsync(token) is { } envelope)
         {
