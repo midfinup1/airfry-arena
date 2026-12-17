@@ -183,7 +183,7 @@
                 </UniformGrid>
 
                 <Button Classes="wide accent" Margin="0,12,0,0" Height="44" FontSize="16"
-                        Content="Подать заказ" Command="{Binding SubmitCommand}" />
+                        VerticalContentAlignment="Center" Content="Подать заказ" Command="{Binding SubmitCommand}" />
             </StackPanel>
         </ScrollViewer>
 

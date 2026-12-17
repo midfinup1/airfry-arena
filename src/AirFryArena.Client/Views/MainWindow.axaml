@@ -20,6 +20,12 @@
         <DataTemplate DataType="vm:GameViewModel">
             <views:GameView />
         </DataTemplate>
+        <DataTemplate DataType="vm:ConnectViewModel">
+            <views:ConnectView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:LobbyViewModel">
+            <views:LobbyView />
+        </DataTemplate>
         <DataTemplate DataType="vm:ResultsViewModel">
             <views:ResultsView />
         </DataTemplate>

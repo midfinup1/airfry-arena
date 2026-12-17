@@ -18,8 +18,18 @@ public class MainMenuViewModel : ViewModelBase
             .Select(name => !string.IsNullOrWhiteSpace(name) && name.Trim().Length <= 32);
         PracticeCommand = ReactiveCommand.Create(() =>
         {
-            _main.PlayerName = PlayerName.Trim();
+            SaveName();
             _main.StartPractice();
+        }, nameIsValid);
+        HostCommand = ReactiveCommand.Create(() =>
+        {
+            SaveName();
+            _main.ShowConnect(isHost: true);
+        }, nameIsValid);
+        JoinCommand = ReactiveCommand.Create(() =>
+        {
+            SaveName();
+            _main.ShowConnect(isHost: false);
         }, nameIsValid);
     }
 
@@ -33,4 +43,8 @@ public class MainMenuViewModel : ViewModelBase
     public bool HasNotice => !string.IsNullOrEmpty(Notice);
 
     public ReactiveCommand<RxVoid, RxVoid> PracticeCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> HostCommand { get; }
+    public ReactiveCommand<RxVoid, RxVoid> JoinCommand { get; }
+
+    private void SaveName() => _main.PlayerName = PlayerName.Trim();
 }

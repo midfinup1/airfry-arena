@@ -24,7 +24,16 @@
             <TextBlock Text="Ваше имя" Margin="0,12,0,0" />
             <TextBox Text="{Binding PlayerName}" MaxLength="32" />
 
-            <Button Content="Тренировка"
+            <Button Content="Создать игру"
+                    Command="{Binding HostCommand}"
+                    Classes="accent"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center" />
+            <Button Content="Подключиться к игре"
+                    Command="{Binding JoinCommand}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center" />
+            <Button Content="Тренировка на одном компьютере"
                     Command="{Binding PracticeCommand}"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center" />

@@ -10,7 +10,8 @@ namespace AirFryArena.Client.ViewModels;
 // Корневая ViewModel окна: хранит текущий экран, запущенную партию и переключает экраны.
 public class MainViewModel : ViewModelBase
 {
-    public static readonly TimeSpan RoundDuration = TimeSpan.FromMinutes(3);
+    // Длительность раунда у ведущего. Меняется параметром запуска --round-seconds.
+    public static TimeSpan RoundDuration { get; set; } = TimeSpan.FromMinutes(3);
 
     private ViewModelBase _currentScreen = null!;
     private ActiveMatch? _match;
@@ -47,6 +48,27 @@ public class MainViewModel : ViewModelBase
         WatchCompletion(match);
     }
 
+    public void ShowConnect(bool isHost)
+    {
+        StopMatch();
+        Navigate(new ConnectViewModel(this, isHost));
+    }
+
+    // Сетевая сессия установлена: ждём готовности обоих игроков.
+    public void OpenLobby(IGameSession session)
+    {
+        var match = BeginMatch(session);
+        Navigate(new LobbyViewModel(this, match));
+        match.Start();
+        WatchCompletion(match);
+    }
+
+    public void ShowGame(ActiveMatch match)
+    {
+        if (ReferenceEquals(match, _match) && CurrentScreen is not GameViewModel)
+            Navigate(new GameViewModel(this, match));
+    }
+
     public void LeaveMatch(string notice) => ShowMenu(notice);
 
     private ActiveMatch BeginMatch(IGameSession session)
@@ -76,6 +98,10 @@ public class MainViewModel : ViewModelBase
         else if (task.Exception?.InnerException is { } error)
         {
             ShowMenu("Партия прервана. " + NetworkSession.DescribeError(error));
+        }
+        else if (task.IsCanceled)
+        {
+            ShowMenu("Партия остановлена.");
         }
     }
 
