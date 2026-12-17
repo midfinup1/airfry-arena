@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AirFryArena.Client.ViewModels"
+             x:Class="AirFryArena.Client.Views.GameView"
+             x:DataType="vm:GameViewModel">
+
+    <Grid RowDefinitions="Auto,*" ColumnDefinitions="*,300" Margin="16">
+
+        <!-- Верхняя панель: время, заказ и счёт. -->
+        <Border Grid.ColumnSpan="2" Padding="12" CornerRadius="8"
+                Background="{DynamicResource SystemControlBackgroundBaseLowBrush}">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="24">
+                <StackPanel>
+                    <TextBlock Text="Время" Opacity="0.7" />
+                    <TextBlock Text="{Binding RemainingText}" FontSize="26" FontWeight="Bold" />
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="Заказ" Opacity="0.7" />
+                    <TextBlock Text="{Binding Order}" FontSize="20" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="{Binding PlayerName}" Opacity="0.7" />
+                    <TextBlock Text="{Binding Score}" FontSize="26" FontWeight="Bold" />
+                </StackPanel>
+                <Button Grid.Column="3" Content="Выйти" VerticalAlignment="Center"
+                        Command="{Binding ExitCommand}" />
+            </Grid>
+        </Border>
+
+        <!-- Область трёхмерной сцены. Сюда участник 3 подключает OpenGL. -->
+        <Border Grid.Row="1" Margin="0,12,12,0" CornerRadius="8"
+                BorderThickness="1" BorderBrush="#55888888"
+                Background="#14202A">
+            <TextBlock Text="Область трёхмерной сцены"
+                       Foreground="#AAFFFFFF"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+
+        <!-- Правая панель управления. -->
+        <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,12,0,0" Spacing="10">
+            <TextBlock Text="Температура" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding TemperatureText}" FontSize="20" />
+            <Slider Minimum="80" Maximum="200" TickFrequency="10"
+                    IsSnapToTickEnabled="True"
+                    Value="{Binding TargetTemperature}" />
+            <Button Content="Демо: +10 очков" Command="{Binding AddPointCommand}"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+        </StackPanel>
+    </Grid>
+
+</UserControl>

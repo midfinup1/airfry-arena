@@ -1,28 +1,27 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:AirFryArena.Client.ViewModels"
+        xmlns:views="using:AirFryArena.Client.Views"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="700"
         x:Class="AirFryArena.Client.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Width="800" Height="500"
-        MinWidth="600" MinHeight="360"
-        Title="AirFry Arena">
+        Width="1100" Height="720"
+        MinWidth="820" MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        Title="AirFry Arena — Кулинарная битва">
 
-    <Design.DataContext>
-        <vm:MainViewModel />
-    </Design.DataContext>
+    <!-- Каждому типу экрана соответствует своё представление. -->
+    <Window.DataTemplates>
+        <DataTemplate DataType="vm:MainMenuViewModel">
+            <views:MainMenuView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:GameViewModel">
+            <views:GameView />
+        </DataTemplate>
+    </Window.DataTemplates>
 
-    <StackPanel HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Spacing="12">
-        <TextBlock Text="AirFry Arena"
-                   FontSize="32"
-                   HorizontalAlignment="Center" />
-        <TextBlock Text="{Binding Greeting}"
-                   FontSize="18"
-                   HorizontalAlignment="Center" />
-    </StackPanel>
+    <ContentControl Content="{Binding CurrentScreen}" />
 
 </Window>
