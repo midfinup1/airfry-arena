@@ -46,7 +46,7 @@ public static class MessageSerializer
         return envelope;
     }
 
-    private static void Validate(ProtocolEnvelope envelope)
+    internal static void Validate(ProtocolEnvelope envelope)
     {
         ArgumentNullException.ThrowIfNull(envelope);
         if (envelope.ProtocolVersion != ProtocolEnvelope.CurrentVersion)
@@ -58,17 +58,21 @@ public static class MessageSerializer
         {
             ClientHello hello => ValidName(hello.PlayerName),
             ServerHello hello => hello.SessionId != Guid.Empty
-                && hello.PlayerId != Guid.Empty && ValidName(hello.HostName),
+                && hello.PlayerId != Guid.Empty && hello.HostId != Guid.Empty
+                && hello.PlayerId != hello.HostId && ValidName(hello.HostName),
             PlayerReady => true,
             PlayerAction action => action.CommandId != Guid.Empty
                 && Enum.IsDefined(action.Action)
                 && action.IngredientId != Guid.Empty
                 && (action.SlotIndex is null or >= 0)
                 && (action.Temperature is null || double.IsFinite(action.Temperature.Value))
-                && (action.Ingredient is null || Enum.IsDefined(action.Ingredient.Value)),
+                && (action.Ingredient is null || Enum.IsDefined(action.Ingredient.Value))
+                && HasRequiredArguments(action),
             StateSnapshot state => state.Sequence >= 0
-                && state.State.ValueKind == JsonValueKind.Object,
-            MatchFinished result => result.Scores is { Count: <= 2 }
+                && state.State is { RemainingMilliseconds: >= 0 } round
+                && ValidPlayer(round.Host) && ValidPlayer(round.Guest)
+                && round.Host.PlayerId != round.Guest.PlayerId,
+            MatchFinished result => result.Scores is { Count: 2 }
                 && result.Scores.All(pair => pair.Key != Guid.Empty)
                 && (result.IsDraw ? result.WinnerPlayerId is null
                     : result.WinnerPlayerId is { } winner && result.Scores.ContainsKey(winner)),
@@ -82,6 +86,20 @@ public static class MessageSerializer
             throw new ProtocolException("Поля сетевого сообщения не соответствуют протоколу.");
     }
 
+    private static bool HasRequiredArguments(PlayerAction action) => action.Action switch
+    {
+        PlayerActionKind.AddIngredient => action.Ingredient != null && action.SlotIndex != null,
+        PlayerActionKind.MoveIngredient or PlayerActionKind.ReturnIngredient =>
+            action.IngredientId != null && action.SlotIndex != null,
+        PlayerActionKind.FlipIngredient or PlayerActionKind.TakeIngredient => action.IngredientId != null,
+        PlayerActionKind.SetTemperature => action.Temperature != null,
+        _ => true
+    };
+
+    private static bool ValidPlayer(PlayerState? player) =>
+        player != null && player.PlayerId != Guid.Empty && player.Order is { Length: <= 512 }
+        && player.Details is null or { ValueKind: JsonValueKind.Object };
+
     private static bool ValidName(string? name) =>
-        !string.IsNullOrWhiteSpace(name) && name.Length <= 32;
+        !string.IsNullOrWhiteSpace(name) && name.Length <= 32 && !name.Any(char.IsControl);
 }
