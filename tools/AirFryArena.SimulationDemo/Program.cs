@@ -10,7 +10,13 @@ var dt = settings.DefaultTimeStepSeconds;
 RunMainScenario(settings, dt);
 Console.WriteLine();
 RunLoadComparisonScenario(settings, dt);
-
+RunMainScenario(settings, dt);
+Console.WriteLine();
+RunLoadComparisonScenario(settings, dt);
+Console.WriteLine();
+RunFlipComparisonScenario(settings, dt);
+Console.WriteLine();
+RunMaxTemperatureBroccoliScenario(settings, dt);
 static void RunMainScenario(SimulationSettings settings, double dt)
 {
     var simulation = new AirFryerSimulation(settings, settings.DefaultTargetAirTemperatureC);
@@ -130,5 +136,88 @@ static void RunLoadComparisonScenario(SimulationSettings settings, double dt)
             string.Create(
                 CultureInfo.InvariantCulture,
                 $"{label,-22} | {efficiency * 100,6:F0}% | {visual.TemperatureC,6:F1} | {visual.Doneness * 100,6:F0}% | {visual.Crust * 100,6:F0}% | {visual.Burn * 100,6:F0}% | {visual.Stage,-10} | {visual.Color.ToHex(),-7}"));
+    }
+    
+}
+static void RunFlipComparisonScenario(SimulationSettings settings, double dt)
+{
+    const double durationSeconds = 75.0;
+    const double flipAtSeconds = 35.0;
+    var totalSteps = (int)Math.Round(durationSeconds / dt);
+    var flipStep = (int)Math.Round(flipAtSeconds / dt);
+
+    var unflippedSim = new AirFryerSimulation(settings, settings.DefaultTargetAirTemperatureC);
+    var unflippedId = unflippedSim.AddProduct(ProductType.Potato);
+
+    var flippedSim = new AirFryerSimulation(settings, settings.DefaultTargetAirTemperatureC);
+    var flippedId = flippedSim.AddProduct(ProductType.Potato);
+
+    for (var step = 1; step <= totalSteps; step++)
+    {
+        if (step == flipStep)
+        {
+            flippedSim.FlipProduct(flippedId);
+        }
+
+        unflippedSim.Step(dt);
+        flippedSim.Step(dt);
+    }
+
+    var unflipped = unflippedSim.GetVisualStates().Single(v => v.ProductId == unflippedId);
+    var flipped = flippedSim.GetVisualStates().Single(v => v.ProductId == flippedId);
+
+    Console.WriteLine("=== Сценарий 3: влияние переворота (картофель за 75 с при 180 °C) ===");
+    Console.WriteLine(
+        $"{"Режим",-22} | {"Готовн.",7} | {"Корочка",7} | {"Низ/Верх",11} | {"Подгор.",7} | {"Стадия",-10} | {"Цвет",-7}");
+    Console.WriteLine(new string('-', 88));
+
+    PrintFlipRow("Без переворота", unflipped);
+    PrintFlipRow("С переворотом на 35 с", flipped);
+
+    static void PrintFlipRow(string label, ProductVisualState v)
+    {
+        var sides = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{v.BottomCrust * 100:F0}%/{v.TopCrust * 100:F0}%");
+        Console.WriteLine(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"{label,-22} | {v.Doneness * 100,6:F0}% | {v.Crust * 100,6:F0}% | {sides,11} | {v.Burn * 100,6:F0}% | {v.Stage,-10} | {v.Color.ToHex(),-7}"));
+    }
+}
+
+static void RunMaxTemperatureBroccoliScenario(SimulationSettings settings, double dt)
+{
+    var sim = new AirFryerSimulation(settings, settings.MaxAirTemperatureC);
+    // Предварительно разогреваем камеру до максимума (200 °C) — самый жёсткий случай
+    var preheatSteps = (int)Math.Round(30.0 / dt);
+    for (var i = 0; i < preheatSteps; i++)
+    {
+        sim.Step(dt);
+    }
+
+    var broccoliId = sim.AddProduct(ProductType.Broccoli);
+    var reachedStages = new List<string>();
+    ProductStage? lastStage = null;
+
+    var totalSteps = (int)Math.Round(45.0 / dt);
+    for (var step = 1; step <= totalSteps; step++)
+    {
+        sim.Step(dt);
+        var state = sim.GetProductState(broccoliId);
+        if (state.Stage != lastStage)
+        {
+            lastStage = state.Stage;
+            reachedStages.Add(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{state.Stage} ({step * dt:F1} с, T={state.TemperatureC:F1}°C, готовн.={state.Doneness * 100:F0}%, подгор.={state.Burn * 100:F0}%)"));
+        }
+    }
+
+    Console.WriteLine($"=== Сценарий 4: брокколи в разогретой камере ({settings.MaxAirTemperatureC:F0} °C) ===");
+    foreach (var entry in reachedStages)
+    {
+        Console.WriteLine($"- {entry}");
     }
 }

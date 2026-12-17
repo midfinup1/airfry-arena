@@ -7,7 +7,10 @@ public sealed record ProductCookingState(
     double Crust,
     double Burn,
     bool IsInBasket,
-    ProductStage Stage)
+    ProductStage Stage,
+    bool IsFlipped = false,
+    double BottomCrust = 0.0,
+    double TopCrust = 0.0)
 {
     public static ProductCookingState CreateInitial(
         ProductType type,
@@ -24,6 +27,9 @@ public sealed record ProductCookingState(
             Crust: 0.0,
             Burn: 0.0,
             IsInBasket: isInBasket,
-            Stage: ProductStage.Raw);
+            Stage: ProductStage.Raw,
+            IsFlipped: false,
+            BottomCrust: 0.0,
+            TopCrust: 0.0);
     }
 }
