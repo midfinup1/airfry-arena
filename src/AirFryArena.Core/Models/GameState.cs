@@ -15,8 +15,8 @@ public class GameState
 
     public Order? GetCurrentOrder(PlayerState player)
     {
-        if (player.CurrentOrderIndex < 0 || player.CurrentOrderIndex >= Orders.Count)
+        if (player.CurrentOrderIndex < 0 || Orders.Count == 0)
             return null;
-        return Orders[player.CurrentOrderIndex];
+        return Orders[player.CurrentOrderIndex % Orders.Count];
     }
 }

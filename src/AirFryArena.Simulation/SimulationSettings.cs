@@ -1,11 +1,13 @@
+using AirFryArena.Core.Models;
+
 namespace AirFryArena.Simulation;
 
 public sealed class SimulationSettings
 {
     public double AmbientTemperatureC { get; init; } = 20.0;
-    public double MinAirTemperatureC { get; init; } = 80.0;
-    public double MaxAirTemperatureC { get; init; } = 200.0;
-    public double DefaultTargetAirTemperatureC { get; init; } = 180.0;
+    public double MinAirTemperatureC { get; init; } = Basket.MinTemperature;
+    public double MaxAirTemperatureC { get; init; } = Basket.MaxTemperature;
+    public double DefaultTargetAirTemperatureC { get; init; } = Basket.DefaultTemperature;
     public double RoundDurationSeconds { get; init; } = 180.0;
     public double DefaultTimeStepSeconds { get; init; } = 0.1;
 
@@ -13,7 +15,7 @@ public sealed class SimulationSettings
     public double ChamberHeatingCoefficient { get; init; } = 0.20;
     public double ChamberClosedCoolingCoefficient { get; init; } = 0.08;
     public double ChamberOpenCoolingCoefficient { get; init; } = 0.35;
-    public int BasketCapacity { get; init; } = 6;
+    public int BasketCapacity { get; init; } = Basket.DefaultSlotCount;
     public double MaxLoadHeatingPenalty { get; init; } = 0.35;
 
     // Пороги и базовые скорости готовности, корочки и подгорания
@@ -24,16 +26,16 @@ public sealed class SimulationSettings
     public double BaseCrustRatePerSecond { get; init; } = 0.035;
     public double BaseBurnRatePerSecond { get; init; } = 0.040;
     public double CookingStartedDonenessThreshold { get; init; } = 0.05;
-    public double ReadyDonenessThreshold { get; init; } = 0.85;
+    public double ReadyDonenessThreshold { get; init; } = Product.ReadyThreshold;
     public double OvercookedBurnThreshold { get; init; } = 0.25;
     public double BurntThreshold { get; init; } = 0.65;
 
-// Параметры переворота и равномерности обжарки
-public double PassiveSideCrustFactor { get; init; } = 0.35;
-public double UnevenCookingPenalty { get; init; } = 0.20;
-public double UnflippedBurnPenalty { get; init; } = 0.85;
-public double OverexposedSideCrustThreshold { get; init; } = 0.95;
-public double OverexposedSideBurnIntensity { get; init; } = 0.45;
+    // Параметры переворота и равномерности обжарки
+    public double PassiveSideCrustFactor { get; init; } = 0.35;
+    public double UnevenCookingPenalty { get; init; } = 0.20;
+    public double UnflippedBurnPenalty { get; init; } = 0.85;
+    public double OverexposedSideCrustThreshold { get; init; } = 0.95;
+    public double OverexposedSideBurnIntensity { get; init; } = 0.45;
 
     public required IReadOnlyDictionary<ProductType, ProductThermalProfile> Products { get; init; }
 

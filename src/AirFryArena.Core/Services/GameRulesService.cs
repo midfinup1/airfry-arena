@@ -8,25 +8,29 @@ public sealed class GameRulesService
 {
     private readonly ICookingSimulator _cookingSimulator;
 
-    public GameRulesService(ICookingSimulator? cookingSimulator = null)
+    public GameRulesService(ICookingSimulator cookingSimulator)
     {
-        _cookingSimulator = cookingSimulator ?? new DummyCookingSimulator();
+        _cookingSimulator = cookingSimulator ?? throw new ArgumentNullException(nameof(cookingSimulator));
     }
 
     /// <summary>
     /// Запускает раунд для обоих игроков и выдаёт первый заказ.
     /// </summary>
-    public CommandResult StartRound(GameState state, IEnumerable<Order> ordersQueue)
+    public CommandResult StartRound(GameState state, IEnumerable<Order> ordersQueue, TimeSpan? duration = null)
     {
         if (state.Phase == SessionPhase.Playing)
             return CommandResult.Fail("Раунд уже запущен.");
+
+        var roundDuration = duration ?? TimeSpan.FromMinutes(3);
+        if (roundDuration <= TimeSpan.Zero)
+            return CommandResult.Fail("Длительность раунда должна быть положительной.");
 
         var orders = ordersQueue.ToList();
         if (orders.Count == 0)
             return CommandResult.Fail("Список заказов пуст — невозможно начать раунд.");
 
         state.Phase = SessionPhase.Playing;
-        state.RemainingTime = TimeSpan.FromMinutes(3);
+        state.RemainingTime = roundDuration;
         state.Orders.Clear();
         state.Orders.AddRange(orders);
 
@@ -36,6 +40,7 @@ public sealed class GameRulesService
             player.CurrentOrderIndex = 0;
             player.Plate.Clear();
             player.Basket.IsOpen = false;
+            player.Basket.TargetTemperature = Basket.DefaultTemperature;
             player.Basket.AirTemperature = 20.0;
             Array.Clear(player.Basket.Slots, 0, player.Basket.Slots.Length);
         }
@@ -51,12 +56,16 @@ public sealed class GameRulesService
         if (state.Phase != SessionPhase.Playing || deltaSeconds <= 0)
             return;
 
-        var remaining = state.RemainingTime - TimeSpan.FromSeconds(deltaSeconds);
-        state.RemainingTime = remaining < TimeSpan.Zero ? TimeSpan.Zero : remaining;
+        if (!double.IsFinite(deltaSeconds))
+            throw new ArgumentOutOfRangeException(nameof(deltaSeconds));
+
+        var step = deltaSeconds >= state.RemainingTime.TotalSeconds
+            ? state.RemainingTime : TimeSpan.FromSeconds(deltaSeconds);
+        state.RemainingTime -= step;
 
         foreach (var player in state.Players)
         {
-            _cookingSimulator.UpdatePlayerCooking(player, deltaSeconds);
+            _cookingSimulator.UpdatePlayerCooking(player, step.TotalSeconds);
         }
 
         if (state.RemainingTime == TimeSpan.Zero)
@@ -93,6 +102,8 @@ public sealed class GameRulesService
 
     private CommandResult HandleToggleBasket(PlayerState player, GameCommand command)
     {
+        if (player.Basket.IsOpen == command.BasketOpenState)
+            return CommandResult.Fail(player.Basket.IsOpen ? "Корзина уже открыта." : "Корзина уже закрыта.");
         player.Basket.IsOpen = command.BasketOpenState ?? !player.Basket.IsOpen;
         return CommandResult.Ok();
     }
@@ -103,8 +114,8 @@ public sealed class GameRulesService
             return CommandResult.Fail("Не указана температура.");
 
         double temp = command.TargetTemperature.Value;
-        if (temp < 80.0 || temp > 220.0)
-            return CommandResult.Fail("Температура должна быть в диапазоне от 80 до 220 °C.");
+        if (!double.IsFinite(temp) || temp < Basket.MinTemperature || temp > Basket.MaxTemperature)
+            return CommandResult.Fail($"Температура должна быть от {Basket.MinTemperature} до {Basket.MaxTemperature} °C.");
 
         player.Basket.TargetTemperature = temp;
         return CommandResult.Ok();
@@ -115,7 +126,7 @@ public sealed class GameRulesService
         if (!player.Basket.IsOpen)
             return CommandResult.Fail("Сначала откройте корзину.");
 
-        if (command.ProductType is null)
+        if (command.ProductType is null || !Enum.IsDefined(command.ProductType.Value))
             return CommandResult.Fail("Не указан тип продукта.");
 
         int slot = command.TargetSlotIndex ?? FindFirstFreeSlot(player.Basket);
@@ -129,14 +140,9 @@ public sealed class GameRulesService
         {
             OwnerId = player.Id,
             Type = command.ProductType.Value,
-            BasketSlotIndex = slot,
-            Temperature = 20.0,
-            Readiness = 0.0,
-            Crust = 0.0,
-            Burn = 0.0,
-            IsFlipped = false
+            BasketSlotIndex = slot
         };
-
+        _cookingSimulator.InitializeProduct(product);
         player.Basket.Slots[slot] = product;
         return CommandResult.Ok();
     }
@@ -196,6 +202,9 @@ public sealed class GameRulesService
         if (slot < 0)
             return CommandResult.Fail("Продукт не найден в корзине.");
 
+        if (player.Plate.Count >= Basket.DefaultSlotCount)
+            return CommandResult.Fail("На тарелке нет места.");
+
         var product = player.Basket.Slots[slot]!;
         player.Basket.Slots[slot] = null;
         product.BasketSlotIndex = null;
@@ -239,20 +248,18 @@ public sealed class GameRulesService
         if (player.Plate.Count == 0)
             return CommandResult.Fail("Тарелка пуста — сначала достаньте готовые продукты.");
 
-        // Проверяем состав блюда и количество порций
-        foreach (var item in order.RequiredItems)
-        {
-            int countOnPlate = player.Plate.Count(p => p.Type == item.ProductType);
-            if (countOnPlate < item.Quantity)
-                return CommandResult.Fail($"Не хватает продукта {item.ProductType}: нужно {item.Quantity}, на тарелке {countOnPlate}.");
-        }
+        var required = order.RequiredItems
+            .SelectMany(item => Enumerable.Repeat(item.ProductType, item.Quantity)).Order();
+        if (!required.SequenceEqual(player.Plate.Select(product => product.Type).Order()))
+            return CommandResult.Fail("Проверьте состав заказа и количество порций на тарелке.");
 
-        // Расчёт очков: базовые очки заказа + бонус за готовность/корочку - штраф за подгорание
-        double avgQuality = player.Plate.Average(p => p.Readiness >= 0.8 && p.Readiness <= 1.0 ? 1.0 : 0.6);
+        if (player.Plate.Any(product => !(product.Readiness >= Product.ReadyThreshold)))
+            return CommandResult.Fail("Блюдо ещё не готово. Верните недоготовленные продукты в корзину.");
+
         double avgCrust = player.Plate.Average(p => p.Crust);
         double avgBurn = player.Plate.Average(p => p.Burn);
 
-        int earnedPoints = (int)Math.Round(order.BasePoints * avgQuality + avgCrust * 25 - (avgBurn > 0.2 ? avgBurn * 50 : 0));
+        int earnedPoints = (int)Math.Round(order.BasePoints + avgCrust * 25 - (avgBurn > 0.2 ? avgBurn * 50 : 0));
         player.Score += Math.Max(10, earnedPoints);
 
         player.Plate.Clear();

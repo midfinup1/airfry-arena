@@ -105,7 +105,7 @@ public class ConnectViewModel : ViewModelBase
         {
             session = IsHost
                 ? await NetworkGameSession.HostAsync(port, PlayerName,
-                    new PracticeRound(MainViewModel.RoundDuration),
+                    new CoreRound(MainViewModel.RoundDuration),
                     endpoint => Status = $"Ожидаем второго игрока на порту {endpoint.Port}…",
                     waiting.Token)
                 : await NetworkGameSession.JoinAsync(Address.Trim(), port, PlayerName, waiting.Token);
