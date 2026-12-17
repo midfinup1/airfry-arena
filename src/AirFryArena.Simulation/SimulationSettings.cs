@@ -1,0 +1,68 @@
+namespace AirFryArena.Simulation;
+
+public sealed class SimulationSettings
+{
+    public double AmbientTemperatureC { get; init; } = 20.0;
+    public double MinAirTemperatureC { get; init; } = 80.0;
+    public double MaxAirTemperatureC { get; init; } = 220.0;
+    public double DefaultTargetAirTemperatureC { get; init; } = 180.0;
+    public double RoundDurationSeconds { get; init; } = 180.0;
+    public double DefaultTimeStepSeconds { get; init; } = 0.1;
+
+    public required IReadOnlyDictionary<ProductType, ProductThermalProfile> Products { get; init; }
+
+    public ProductThermalProfile GetProductProfile(ProductType type)
+    {
+        if (!Products.TryGetValue(type, out var profile))
+        {
+            throw new KeyNotFoundException($"Не найден профиль продукта для типа: {type}");
+        }
+
+        return profile;
+    }
+
+    public static SimulationSettings CreateDefault() => new()
+    {
+        Products = new Dictionary<ProductType, ProductThermalProfile>
+        {
+            // Плотное мясо: прогревается медленнее всего
+            [ProductType.Chicken] = new ProductThermalProfile(
+                Type: ProductType.Chicken,
+                DisplayName: "Курица",
+                InitialTemperatureC: 8.0,
+                HeatingCoefficient: 0.030,
+                CoolingCoefficient: 0.015,
+                TargetCookingTemperatureC: 145.0,
+                BurnStartTemperatureC: 165.0,
+                CookingSpeedFactor: 1.0,
+                CrustSpeedFactor: 0.9,
+                BurnSpeedFactor: 0.7),
+
+            // Средний темп нагрева, заметно быстрее курицы
+            [ProductType.Potato] = new ProductThermalProfile(
+                Type: ProductType.Potato,
+                DisplayName: "Картофель",
+                InitialTemperatureC: 20.0,
+                HeatingCoefficient: 0.045,
+                CoolingCoefficient: 0.020,
+                TargetCookingTemperatureC: 140.0,
+                BurnStartTemperatureC: 165.0,
+                CookingSpeedFactor: 1.25,
+                CrustSpeedFactor: 1.2,
+                BurnSpeedFactor: 0.9),
+
+            // Легкие соцветия: быстро нагревается и раньше начинает подгорать
+            [ProductType.Broccoli] = new ProductThermalProfile(
+                Type: ProductType.Broccoli,
+                DisplayName: "Брокколи",
+                InitialTemperatureC: 10.0,
+                HeatingCoefficient: 0.080,
+                CoolingCoefficient: 0.035,
+                TargetCookingTemperatureC: 120.0,
+                BurnStartTemperatureC: 155.0,
+                CookingSpeedFactor: 1.6,
+                CrustSpeedFactor: 0.8,
+                BurnSpeedFactor: 1.4)
+        }
+    };
+}
