@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.Sockets;
 using System.Threading.Channels;
 using AirFryArena.Network.Protocol;
 using AirFryArena.Network.Transport;
@@ -14,6 +15,8 @@ public sealed class NetworkSession : IAsyncDisposable
     private readonly HashSet<(Guid, Guid)> _commands = [];
     private readonly Stopwatch _clock = new();
     private TimeSpan _lastUpdate;
+    private readonly Stopwatch _silence = new();
+    private Guid? _pendingPing;
     private long _sequence = -1;
     private RoundState? _latest;
     private bool _localReady;
@@ -33,6 +36,18 @@ public sealed class NetworkSession : IAsyncDisposable
         GuestName = guestName;
         _round = round;
     }
+
+    public static string DescribeError(Exception error) => error switch
+    {
+        SocketException { SocketErrorCode: SocketError.AddressAlreadyInUse } => "Порт занят. Выберите другой порт.",
+        SocketException { SocketErrorCode: SocketError.AddressNotAvailable } => "Адрес недоступен на этом компьютере.",
+        SocketException { SocketErrorCode: SocketError.ConnectionRefused } => "Нет подключения. Проверьте адрес и порт ведущего.",
+        SocketException { SocketErrorCode: SocketError.HostNotFound or SocketError.NoData } => "Адрес ведущего не найден.",
+        SocketException => "Не удалось связаться с соперником. Проверьте сеть.",
+        IOException { InnerException: SocketException } => "Соединение с соперником потеряно.",
+        OperationCanceledException => "Ожидание отменено.",
+        _ => error.Message
+    };
 
     public static async Task<NetworkSession> HostAsync(TcpMessageListener listener, string name,
         IHostedRound round, CancellationToken token = default)
@@ -59,6 +74,8 @@ public sealed class NetworkSession : IAsyncDisposable
     public static async Task<NetworkSession> JoinAsync(string address, int port, string name,
         CancellationToken token = default)
     {
+        if (Uri.CheckHostName(address) == UriHostNameType.Unknown)
+            throw new ArgumentException("Укажите IP-адрес или имя компьютера ведущего.");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
         var connection = await TcpMessageConnection.ConnectAsync(address, port, timeout.Token).ConfigureAwait(false);
@@ -95,47 +112,84 @@ public sealed class NetworkSession : IAsyncDisposable
         {
             return await Task.Run(() => ProcessAsync(lifetime.Token), lifetime.Token).ConfigureAwait(false);
         }
+        catch (Exception) when (lifetime.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(lifetime.Token);
+        }
         finally
         {
             await DisposeAsync().ConfigureAwait(false);
         }
     }
 
-    private async Task<MatchFinished> ProcessAsync(CancellationToken token)
+    private async Task<MatchFinished> ProcessAsync(CancellationToken lifetime)
     {
+        using var pending = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+        var token = pending.Token;
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(100));
         var tick = timer.WaitForNextTickAsync(token).AsTask();
         var input = _inputs.Reader.ReadAsync(token).AsTask();
         var incoming = ReadAsync(token);
-        while (true)
+        _silence.Start();
+        try
         {
-            await Task.WhenAny(incoming, input, tick);
-            token.ThrowIfCancellationRequested();
-            if (tick.IsCompleted)
+            while (true)
             {
-                await tick;
-                if (IsHost && _clock.IsRunning)
+                await Task.WhenAny(incoming, input, tick);
+                token.ThrowIfCancellationRequested();
+                if (tick.IsCompleted)
                 {
-                    Advance();
-                    if (await PublishAsync(token) is { } result)
-                        return result;
+                    await tick;
+                    if (_silence.Elapsed >= TimeSpan.FromSeconds(10) && !incoming.IsCompleted)
+                        throw new IOException("Соперник не отвечает более 10 секунд.");
+                    if (_pendingPing == null && _silence.Elapsed >= TimeSpan.FromSeconds(3))
+                    {
+                        _pendingPing = Guid.NewGuid();
+                        await SendAsync(new Ping(_pendingPing.Value), token);
+                    }
+                    if (IsHost && _clock.IsRunning)
+                    {
+                        Advance();
+                        if (await PublishAsync(token) is { } result)
+                            return result;
+                    }
+                    tick = timer.WaitForNextTickAsync(token).AsTask();
                 }
-                tick = timer.WaitForNextTickAsync(token).AsTask();
+                if (incoming.IsCompleted)
+                {
+                    var envelope = await incoming;
+                    _silence.Restart();
+                    if (await HandleAsync(envelope.Message, envelope.MessageId, token) is { } result)
+                        return result;
+                    incoming = ReadAsync(token);
+                }
+                if (input.IsCompleted)
+                {
+                    var message = await input;
+                    if (await HandleAsync(message, null, token) is { } result)
+                        return result;
+                    input = _inputs.Reader.ReadAsync(token).AsTask();
+                }
             }
-            if (incoming.IsCompleted)
-            {
-                var envelope = await incoming;
-                if (await HandleAsync(envelope.Message, envelope.MessageId, token) is { } result)
-                    return result;
-                incoming = ReadAsync(token);
-            }
-            if (input.IsCompleted)
-            {
-                var message = await input;
-                if (await HandleAsync(message, null, token) is { } result)
-                    return result;
-                input = _inputs.Reader.ReadAsync(token).AsTask();
-            }
+        }
+        finally
+        {
+            pending.Cancel();
+            await Task.WhenAll(incoming, input, tick).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
+    private async Task SendAsync(ProtocolMessage message, CancellationToken token)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        try
+        {
+            await _connection.SendAsync(message, timeout.Token);
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            throw new IOException("Не удалось отправить сообщение за 10 секунд.");
         }
     }
 
@@ -149,7 +203,7 @@ public sealed class NetworkSession : IAsyncDisposable
             if (remoteId == null)
             {
                 _localReady = ready.IsReady;
-                await _connection.SendAsync(ready, token);
+                await SendAsync(ready, token);
             }
             else
             {
@@ -169,7 +223,7 @@ public sealed class NetworkSession : IAsyncDisposable
             {
                 if (remoteId != null)
                     throw new ProtocolException("Клиент не принимает команды ведущего.");
-                await _connection.SendAsync(action, token);
+                await SendAsync(action, token);
                 return null;
             }
 
@@ -184,8 +238,12 @@ public sealed class NetworkSession : IAsyncDisposable
             else
                 return await PublishAsync(token);
         }
+        else if (message is PlayerReady or PlayerAction)
+            await RejectAsync(remoteId, _sequence < 0 ? "Дождитесь начала раунда." : "Раунд уже начался.", token);
         else if (remoteId != null && message is Ping ping)
-            await _connection.SendAsync(new Pong(ping.PingId), token);
+            await SendAsync(new Pong(ping.PingId), token);
+        else if (remoteId != null && message is Pong pong && pong.PingId == _pendingPing)
+            _pendingPing = null;
         else if (remoteId != null && !IsHost)
         {
             switch (message)
@@ -206,7 +264,7 @@ public sealed class NetworkSession : IAsyncDisposable
             }
         }
         else
-            await RejectAsync(remoteId, _sequence < 0 ? "Дождитесь начала раунда." : "Раунд уже начался.", token);
+            throw new ProtocolException("Неожиданное сообщение клиента.");
         return null;
     }
 
@@ -222,13 +280,13 @@ public sealed class NetworkSession : IAsyncDisposable
         var state = _round!.Snapshot();
         CheckPlayers(state);
         var snapshot = new StateSnapshot(++_sequence, state);
-        await _connection.SendAsync(snapshot, token);
+        await SendAsync(snapshot, token);
         Updated?.Invoke(snapshot);
         var result = _round.Result;
         if (result != null)
         {
             CheckResult(result);
-            await _connection.SendAsync(result, token);
+            await SendAsync(result, token);
         }
         return result;
     }
@@ -254,7 +312,7 @@ public sealed class NetworkSession : IAsyncDisposable
     {
         var error = new ProtocolError(ProtocolErrorCode.ActionRejected, reason, remoteId);
         if (remoteId != null)
-            await _connection.SendAsync(error, token);
+            await SendAsync(error, token);
         else
             Updated?.Invoke(error);
     }
