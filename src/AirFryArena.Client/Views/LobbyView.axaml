@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AirFryArena.Client.ViewModels"
+             x:Class="AirFryArena.Client.Views.LobbyView"
+             x:DataType="vm:LobbyViewModel">
+
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="420" Spacing="14">
+        <TextBlock Text="Соединение установлено" FontSize="28" FontWeight="Bold" />
+
+        <Border CornerRadius="8" Padding="14"
+                Background="{DynamicResource SystemControlBackgroundBaseLowBrush}">
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="8">
+                <TextBlock Text="{Binding PlayerName, StringFormat='{}{0} (вы)'}" FontSize="16" />
+                <TextBlock Grid.Column="1" Text="{Binding LocalReadyText}" FontWeight="SemiBold" />
+                <TextBlock Grid.Row="1" Text="{Binding OpponentName}" FontSize="16" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding OpponentReadyText}" FontWeight="SemiBold" />
+            </Grid>
+        </Border>
+
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+
+        <Button Classes="accent" Content="{Binding ReadyButtonText}" Command="{Binding ToggleReadyCommand}"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                VerticalContentAlignment="Center" Height="40" />
+        <Button Content="Покинуть сессию" Command="{Binding LeaveCommand}"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+
+        <Border IsVisible="{Binding HasError}" Background="#33E07A5F" CornerRadius="6" Padding="10">
+            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+        </Border>
+    </StackPanel>
+
+</UserControl>

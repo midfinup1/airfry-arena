@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AirFryArena.Client.ViewModels"
+             x:Class="AirFryArena.Client.Views.ResultsView"
+             x:DataType="vm:ResultsViewModel">
+
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" Width="420">
+        <TextBlock Text="{Binding Title}" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center" />
+        <Grid ColumnDefinitions="*,*" HorizontalAlignment="Stretch">
+            <StackPanel HorizontalAlignment="Center">
+                <TextBlock Text="{Binding PlayerName}" HorizontalAlignment="Center" Opacity="0.7" />
+                <TextBlock Text="{Binding Score}" FontSize="40" FontWeight="Bold" HorizontalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" HorizontalAlignment="Center" IsVisible="{Binding IsNetwork}">
+                <TextBlock Text="{Binding OpponentName}" HorizontalAlignment="Center" Opacity="0.7" />
+                <TextBlock Text="{Binding OpponentScore}" FontSize="40" HorizontalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+        <Button Content="В главное меню" Command="{Binding MenuCommand}"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+    </StackPanel>
+
+</UserControl>

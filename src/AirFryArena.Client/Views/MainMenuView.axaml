@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AirFryArena.Client.ViewModels"
+             x:Class="AirFryArena.Client.Views.MainMenuView"
+             x:DataType="vm:MainMenuViewModel">
+
+    <Grid>
+        <StackPanel HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Width="340"
+                    Spacing="14">
+            <TextBlock Text="AirFry Arena"
+                       FontSize="36" FontWeight="Bold"
+                       HorizontalAlignment="Center" />
+            <TextBlock Text="Кулинарная битва на двоих"
+                       FontSize="16" Opacity="0.7"
+                       HorizontalAlignment="Center" />
+
+            <Border IsVisible="{Binding HasNotice}"
+                    Background="#33E07A5F" CornerRadius="6" Padding="10">
+                <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
+            </Border>
+
+            <TextBlock Text="Ваше имя" Margin="0,12,0,0" />
+            <TextBox Text="{Binding PlayerName}" MaxLength="32" />
+
+            <Button Content="Создать игру"
+                    Command="{Binding HostCommand}"
+                    Classes="accent"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center" />
+            <Button Content="Подключиться к игре"
+                    Command="{Binding JoinCommand}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center" />
+            <Button Content="Тренировка на одном компьютере"
+                    Command="{Binding PracticeCommand}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center" />
+        </StackPanel>
+    </Grid>
+
+</UserControl>
