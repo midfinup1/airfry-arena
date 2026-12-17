@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using OpenTK.Graphics.ES20;
 
 namespace AirFryArena.Rendering;
@@ -11,6 +12,7 @@ public sealed class SceneRenderer : IDisposable
     private int _transform;
     private int _model;
     private int _tint;
+    private int _eye;
     private Matrix4x4 _camera;
     private readonly Dictionary<FoodKind, Mesh> _food = [];
     private Mesh _bone;
@@ -37,12 +39,18 @@ public sealed class SceneRenderer : IDisposable
             uniform mat4 transform;
             uniform mat4 model;
             uniform vec3 tint;
+            uniform vec3 eye;
             {{output}} vec3 shade;
             void main() {
                 vec3 n = normalize(mat3(model) * normal);
                 float diffuse = max(dot(n, normalize(vec3(-0.5, 0.9, 0.6))), 0.0);
                 float rim = max(dot(n, normalize(vec3(0.7, 0.5, -0.5))), 0.0);
-                shade = color * tint * (0.53 + 0.57 * diffuse + 0.26 * rim);
+                vec3 view = normalize(eye - (model * vec4(position, 1.0)).xyz);
+                vec3 halfway = normalize(view + normalize(vec3(-0.65, 0.85, 0.5)));
+                float highlight = pow(max(dot(n, halfway), 0.0), 32.0);
+                float edge = pow(1.0 - clamp(dot(view, n), 0.0, 1.0), 3.0);
+                shade = color * tint * (0.49 + 0.59 * diffuse + 0.28 * rim)
+                    + vec3(0.82, 0.91, 1.0) * (0.16 * highlight + 0.095 * edge);
                 gl_Position = transform * vec4(position, 1.0);
             }
             """);
@@ -57,6 +65,7 @@ public sealed class SceneRenderer : IDisposable
         if (linked == 0) throw new InvalidOperationException(GL.GetProgramInfoLog(_program));
         _transform = GL.GetUniformLocation(_program, "transform");
         _model = GL.GetUniformLocation(_program, "model");
+        _eye = GL.GetUniformLocation(_program, "eye");
         _tint = GL.GetUniformLocation(_program, "tint");
         var model = AirFryerModel.Load();
         _body = Upload(model.Body);
@@ -100,20 +109,35 @@ public sealed class SceneRenderer : IDisposable
         GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
         GL.UseProgram(_program);
         for (int i = 0; i < 3; i++) GL.EnableVertexAttribArray(i);
-        float aspect = (float)width / height;
         float dt = Math.Min(.1f, (float)_clock.Elapsed.TotalSeconds);
         _clock.Restart();
         _travel = Math.Clamp(_travel + (open ? dt : -dt) / .48f, 0, 1);
         IsMoving = _travel != (open ? 1f : 0f);
         float eased = _travel * _travel * (3 - 2 * _travel);
         float slide = BasketTravel * eased;
+        UpdateCamera((float)width / height, eased);
+        Draw(_body, Matrix4x4.Identity, Vector3.One);
+        Draw(_basket, Matrix4x4.CreateTranslation(0, 0, slide), Vector3.One);
+        DrawContents(slots, selected, hover, slide, dt);
+        for (int i = 0; i < 3; i++) GL.DisableVertexAttribArray(i);
+        GL.BindBuffer(BufferTarget.ArrayBuffer, 0);
+        GL.UseProgram(0);
+        GL.Disable(EnableCap.DepthTest);
+    }
+
+    private void UpdateCamera(float aspect, float eased)
+    {
         var target = Vector3.Lerp(new(0, 1.65f, .25f), new(0, 1.55f, 1.1f), eased);
         var direction = Vector3.Normalize(Vector3.Lerp(new(.38f, .36f, 1), new(.05f, 3.2f, 1), eased));
         float distance = (7.65f + 2.25f * eased) / Math.Min(1, aspect);
-        var view = Matrix4x4.CreateLookAt(target + direction * distance, target, Vector3.UnitY);
+        var eye = target + direction * distance;
+        GL.Uniform3(_eye, eye.X, eye.Y, eye.Z);
+        var view = Matrix4x4.CreateLookAt(eye, target, Vector3.UnitY);
         _camera = view * Matrix4x4.CreatePerspectiveFieldOfView(.65f, aspect, .1f, 100);
-        Draw(_body, Matrix4x4.Identity, Vector3.One);
-        Draw(_basket, Matrix4x4.CreateTranslation(0, 0, slide), Vector3.One);
+    }
+
+    private void DrawContents(Portion?[] slots, int? selected, int? hover, float slide, float dt)
+    {
         for (int i = 0; i < slots.Length; i++)
         {
             var center = SlotCenter(i, slide);
@@ -138,13 +162,9 @@ public sealed class SceneRenderer : IDisposable
             foreach (var slot in slots) present |= slot?.Id == id;
             if (!present) _turns.Remove(id);
         }
-        for (int i = 0; i < 3; i++) GL.DisableVertexAttribArray(i);
-        GL.BindBuffer(BufferTarget.ArrayBuffer, 0);
-        GL.UseProgram(0);
-        GL.Disable(EnableCap.DepthTest);
     }
 
-    // Ïðåîáðàçóåì êîîðäèíàòû óêàçàòåëÿ â ëó÷ ÷åðåç áëèæíþþ è äàëüíþþ ïëîñêîñòè êàìåðû.
+    // ÐŸÑ€ÐµÐ¾Ð±Ñ€Ð°Ð·ÑƒÐµÐ¼ ÐºÐ¾Ð¾Ñ€Ð´Ð¸Ð½Ð°Ñ‚Ñ‹ ÑƒÐºÐ°Ð·Ð°Ñ‚ÐµÐ»Ñ Ð² Ð»ÑƒÑ‡ Ñ‡ÐµÑ€ÐµÐ· Ð±Ð»Ð¸Ð¶Ð½ÑŽÑŽ Ð¸ Ð´Ð°Ð»ÑŒÐ½ÑŽÑŽ Ð¿Ð»Ð¾ÑÐºÐ¾ÑÑ‚Ð¸ ÐºÐ°Ð¼ÐµÑ€Ñ‹.
     public int? Pick(float x, float y)
     {
         if (_travel < 1 || !Matrix4x4.Invert(_camera, out var inverse)) return null;
@@ -181,7 +201,7 @@ public sealed class SceneRenderer : IDisposable
 
     private void SetMatrix(int location, Matrix4x4 value)
     {
-        System.Runtime.InteropServices.MemoryMarshal.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(_matrix.AsSpan()), in value);
+        MemoryMarshal.Write(MemoryMarshal.AsBytes(_matrix.AsSpan()), in value);
         GL.UniformMatrix4(location, 1, false, _matrix);
     }
 

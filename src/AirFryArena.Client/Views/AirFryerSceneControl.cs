@@ -67,6 +67,13 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
     private SceneRenderer? _scene;
     private int? _hover;
 
+    public override void Render(Avalonia.Media.DrawingContext context)
+    {
+        // Содержимое GL рисуется композитором. Прозрачная область нужна для hit testing Avalonia.
+        context.DrawRectangle(Avalonia.Media.Brushes.Transparent, null, new Rect(Bounds.Size));
+        base.Render(context);
+    }
+
     private int? Pick(Point point) => Board?.BasketOpen == true && Ready
         ? _scene?.Pick((float)(point.X / Bounds.Width), (float)(point.Y / Bounds.Height))
         : null;
@@ -100,9 +107,19 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
 
     protected override void OnOpenGlInit(GlInterface gl)
     {
-        GL.LoadBindings(new Bindings(gl));
-        _scene = new SceneRenderer();
-        _scene.Initialize(GlVersion.Type == GlProfileType.OpenGLES);
+        try
+        {
+            GL.LoadBindings(new Bindings(gl));
+            _scene = new SceneRenderer();
+            _scene.Initialize(GlVersion.Type == GlProfileType.OpenGLES);
+        }
+        catch (Exception error)
+        {
+            System.Diagnostics.Trace.TraceError("OpenGL: {0}", error);
+            _scene?.Dispose();
+            _scene = null;
+            Ready = false;
+        }
     }
 
     protected override void OnOpenGlRender(GlInterface gl, int fb)
@@ -114,7 +131,7 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
         var selected = game?.SelectedIngredient?.Slot ?? game?.SelectedSlot;
         _scene.Render(fb, size.Width, size.Height, Board?.BasketOpen == true, _slots, selected, _hover);
         if (_scene.IsMoving) RequestNextFrameRendering();
-        Ready = true;
+        if (!Ready) Ready = true;
     }
 
     protected override void OnOpenGlDeinit(GlInterface gl)
