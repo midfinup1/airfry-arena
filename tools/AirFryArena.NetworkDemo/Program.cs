@@ -1,9 +1,9 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using AirFryArena.Network.Protocol;
+using AirFryArena.Network.Sessions;
 using AirFryArena.Network.Transport;
 
 namespace AirFryArena.NetworkDemo;
@@ -30,10 +30,12 @@ internal static class Program
         try
         {
             var options = DemoOptions.Parse(args);
-            lifetime.CancelAfter(TimeSpan.FromSeconds(options.TimeoutSeconds));
-            return options.Mode == "host"
-                ? await RunHostAsync(options, lifetime.Token)
-                : await RunClientAsync(options, lifetime.Token);
+            using var waiting = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+            waiting.CancelAfter(TimeSpan.FromSeconds(options.TimeoutSeconds));
+            await using var session = await ConnectAsync(options, waiting.Token);
+            waiting.CancelAfter(Timeout.InfiniteTimeSpan);
+            await PlayAsync(session, lifetime.Token);
+            return 0;
         }
         catch (OperationCanceledException)
         {
@@ -42,7 +44,7 @@ internal static class Program
         }
         catch (Exception exception) when (exception is ArgumentException or IOException or SocketException)
         {
-            Console.Error.WriteLine("Ошибка: " + exception.Message);
+            Console.Error.WriteLine(NetworkSession.DescribeError(exception));
             return 1;
         }
         finally
@@ -51,73 +53,82 @@ internal static class Program
         }
     }
 
-    private static async Task<int> RunHostAsync(DemoOptions options, CancellationToken token)
+    private static async Task<NetworkSession> ConnectAsync(DemoOptions options, CancellationToken token)
     {
+        if (options.Mode == "client")
+            return await NetworkSession.JoinAsync(options.Host, options.Port, options.Name, token);
+
         await using var listener = TcpMessageListener.Start(IPAddress.Parse(options.BindAddress), options.Port);
         Console.WriteLine($"Ожидаем клиента: {listener.LocalEndPoint}");
-        await using var connection = await listener.AcceptAsync(token);
-        Console.WriteLine($"Соединение установлено: {connection.RemoteEndPoint}");
-        var first = await connection.ReceiveAsync(token);
-        if (first is null)
-        {
-            Console.WriteLine("Клиент отключился до представления.");
-            return 0;
-        }
-        if (first.Message is not ClientHello hello)
-        {
-            await connection.SendAsync(
-                new ProtocolError(ProtocolErrorCode.UnexpectedMessage, "Первое сообщение должно быть clientHello."), token);
-            return 1;
-        }
-        var sessionId = Guid.NewGuid();
-        var playerId = Guid.NewGuid();
-        await connection.SendAsync(new ServerHello(sessionId, playerId, Guid.NewGuid(), options.Name), token);
-        Console.WriteLine($"Клиент: {hello.PlayerName}; сессия: {sessionId}");
-        while (await connection.ReceiveAsync(token) is { } envelope)
-        {
-            switch (envelope.Message)
-            {
-                case PlayerReady ready:
-                    Console.WriteLine(ready.IsReady ? "Клиент подтвердил готовность." : "Клиент снял готовность.");
-                    break;
-                case Ping ping:
-                    await connection.SendAsync(new Pong(ping.PingId), token);
-                    Console.WriteLine($"Ping принят, Pong отправлен: {ping.PingId}");
-                    break;
-                default:
-                    await connection.SendAsync(new ProtocolError(
-                        ProtocolErrorCode.UnsupportedMessage,
-                        "Игровая обработка будет подключена на следующем этапе.", envelope.MessageId), token);
-                    break;
-            }
-        }
-        Console.WriteLine("Клиент отключился. Демонстрация завершена.");
-        return 0;
+        return await NetworkSession.HostAsync(listener, options.Name, new DemoRound(options.Seconds), token);
     }
 
-    private static async Task<int> RunClientAsync(DemoOptions options, CancellationToken token)
+    private static async Task PlayAsync(NetworkSession session, CancellationToken token)
     {
-        await using var connection = await TcpMessageConnection.ConnectAsync(options.Host, options.Port, token);
-        await connection.SendAsync(new ClientHello(options.Name), token);
-        var answer = await connection.ReceiveAsync(token);
-        if (answer?.Message is not ServerHello hello)
-            throw new ProtocolException("Ведущий не подтвердил подключение.");
-        Console.WriteLine($"Подключены к {hello.HostName}; игрок: {hello.PlayerId}; сессия: {hello.SessionId}");
-        await connection.SendAsync(new PlayerReady(true), token);
-        for (var number = 1; number <= options.Count; number++)
+        var players = session.Players;
+        Console.WriteLine($"{players.HostName} против {session.GuestName}. Сессия {players.SessionId}");
+        Console.WriteLine("Введите + для готовности, - для отмены. Подтверждайте ввод Enter.");
+        Console.WriteLine("1 — курица, 2 — картофель, 3 — брокколи. За верный продукт даётся очко.");
+        (int Seconds, int Host, int Guest)? previous = null;
+        session.Updated += message =>
         {
-            var pingId = Guid.NewGuid();
-            var timer = Stopwatch.StartNew();
-            await connection.SendAsync(new Ping(pingId), token);
-            var reply = await connection.ReceiveAsync(token);
-            if (reply?.Message is not Pong pong || pong.PingId != pingId)
-                throw new ProtocolException("Вместо ожидаемого Pong получен другой ответ.");
-            Console.WriteLine($"Ответ {number}/{options.Count}: Pong, {timer.Elapsed.TotalMilliseconds:F1} мс");
-            if (number < options.Count)
-                await Task.Delay(100, token);
+            switch (message)
+            {
+                case PlayerReady ready:
+                    Console.WriteLine(ready.IsReady ? "Соперник готов." : "Соперник снял готовность.");
+                    break;
+                case ProtocolError error:
+                    Console.WriteLine(error.Message);
+                    break;
+                case StateSnapshot snapshot:
+                    var state = snapshot.State;
+                    var seconds = (int)Math.Ceiling(state.RemainingMilliseconds / 1000.0);
+                    var current = (seconds, state.Host.Score, state.Guest.Score);
+                    if (previous == current)
+                        break;
+                    previous = current;
+                    Console.WriteLine($"{seconds} с | {players.HostName} {state.Host.Score} — {state.Guest.Score} {session.GuestName}"
+                        + $" | Ваш заказ: {(session.IsHost ? state.Host : state.Guest).Order}");
+                    break;
+            }
+        };
+
+        var game = session.RunAsync(token);
+        while (!game.IsCompleted)
+        {
+            // Console.ReadLine может блокировать поток даже при асинхронном чтении.
+            var line = Task.Run(Console.ReadLine, token);
+            if (await Task.WhenAny(game, line) == game || game.IsCompleted)
+                break;
+            var input = (await line)?.Trim();
+            if (input == null)
+                break;
+            try
+            {
+                switch (input)
+                {
+                    case "+" or "-":
+                        await session.SetReadyAsync(input == "+", token);
+                        Console.WriteLine(input == "+" ? "Готовность подтверждена." : "Готовность снята.");
+                        break;
+                    case "1" or "2" or "3":
+                        await session.SubmitAsync(new PlayerAction(Guid.NewGuid(), PlayerActionKind.AddIngredient,
+                            SlotIndex: 0, Ingredient: (IngredientKind)(input[0] - '1')), token);
+                        break;
+                    default:
+                        Console.WriteLine("Введите +, -, 1, 2 или 3.");
+                        break;
+                }
+            }
+            catch (System.Threading.Channels.ChannelClosedException)
+            {
+                break;
+            }
         }
-        Console.WriteLine("Обмен сообщениями успешно завершен.");
-        return 0;
+        var result = await game;
+        var winner = result.WinnerPlayerId == players.HostId ? players.HostName : session.GuestName;
+        var outcome = result.IsDraw ? "Ничья" : $"Победил {winner}";
+        Console.WriteLine($"{outcome}. Итог: {result.Scores[players.HostId]}:{result.Scores[players.PlayerId]}");
     }
 
     private static void PrintHelp()
@@ -136,14 +147,14 @@ internal static class Program
               --bind 127.0.0.1        Адрес прослушивания host.
               --host 127.0.0.1        Адрес ведущего для client.
               --name Имя             Имя участника, до 32 символов.
-              --count 3              Число проверочных Ping у client, от 1 до 20.
-              --timeout-seconds 60   Общее время ожидания. Ctrl+C завершает программу.
+              --seconds 30           Длительность раунда у host, от 3 до 300 секунд.
+              --timeout-seconds 60   Ожидание подключения. Ctrl+C завершает программу.
             """);
     }
 
     private sealed record DemoOptions(
         string Mode, string Host, string BindAddress, int Port,
-        string Name, int Count, int TimeoutSeconds)
+        string Name, int Seconds, int TimeoutSeconds)
     {
         public static DemoOptions Parse(string[] args)
         {
@@ -152,8 +163,8 @@ internal static class Program
                 throw new ArgumentException("Выберите режим host или client.");
             var values = new Dictionary<string, string>(StringComparer.Ordinal);
             var allowed = mode == "host"
-                ? new[] { "--port", "--bind", "--name", "--timeout-seconds" }
-                : new[] { "--port", "--host", "--name", "--count", "--timeout-seconds" };
+                ? new[] { "--port", "--bind", "--name", "--seconds", "--timeout-seconds" }
+                : new[] { "--port", "--host", "--name", "--timeout-seconds" };
             for (var index = 1; index < args.Length; index += 2)
             {
                 if (!allowed.Contains(args[index]) || index + 1 >= args.Length
@@ -178,7 +189,7 @@ internal static class Program
             return new DemoOptions(
                 mode, Value("--host", "127.0.0.1"), bind,
                 Number("--port", 45454, mode == "host" ? 0 : 1, 65535),
-                name, Number("--count", 3, 1, 20),
+                name, Number("--seconds", 30, 3, 300),
                 Number("--timeout-seconds", 60, 1, 300));
         }
     }
