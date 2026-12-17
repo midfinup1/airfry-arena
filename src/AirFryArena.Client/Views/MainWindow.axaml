@@ -20,6 +20,9 @@
         <DataTemplate DataType="vm:GameViewModel">
             <views:GameView />
         </DataTemplate>
+        <DataTemplate DataType="vm:ResultsViewModel">
+            <views:ResultsView />
+        </DataTemplate>
     </Window.DataTemplates>
 
     <ContentControl Content="{Binding CurrentScreen}" />

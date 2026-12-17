@@ -19,7 +19,7 @@ public class MainMenuViewModel : ViewModelBase
         PracticeCommand = ReactiveCommand.Create(() =>
         {
             _main.PlayerName = PlayerName.Trim();
-            _main.ShowDemoGame();
+            _main.StartPractice();
         }, nameIsValid);
     }
 

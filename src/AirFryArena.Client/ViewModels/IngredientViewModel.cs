@@ -1,0 +1,70 @@
+using AirFryArena.Client.Game;
+using AirFryArena.Network.Protocol;
+using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using ReactiveUI;
+
+namespace AirFryArena.Client.ViewModels;
+
+// Продукт в корзине или на тарелке. Экземпляр живёт, пока продукт есть в состоянии игры.
+public class IngredientViewModel(Guid id, IngredientKind kind) : ViewModelBase
+{
+    private IngredientDetails? _details;
+    private bool _isSelected;
+
+    public Guid Id { get; } = id;
+    public IngredientKind Kind { get; } = kind;
+    public string Name => IngredientNames.Of(Kind);
+    public string ShortName => Name[..3];
+
+    public int? Slot => _details?.Slot;
+    public bool InBasket => Slot != null;
+    public double Doneness => _details?.Doneness ?? 0;
+    public double Crust => _details?.Crust ?? 0;
+    public double Burn => _details?.Burn ?? 0;
+    public bool Flipped => _details?.Flipped ?? false;
+
+    public string DonenessText => $"{Math.Min(Doneness, 1.5) * 100:0}%";
+
+    public string StateText => Burn >= 1 ? "Сгорело"
+        : Burn > 0.3 ? "Подгорает"
+        : Doneness >= 1 ? "Готово"
+        : Doneness >= 0.9 ? "Почти готово"
+        : Doneness > 0.02 ? "Готовится"
+        : "Сырое";
+
+    // Цвет меняется от сырого к готовому и к подгоревшему.
+    public IBrush Brush => new ImmutableSolidColorBrush(ColorFor(Kind, Doneness, Burn));
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => this.RaiseAndSetIfChanged(ref _isSelected, value);
+    }
+
+    public void Update(IngredientDetails details)
+    {
+        if (details == _details)
+            return;
+        _details = details;
+        this.RaisePropertyChanged(string.Empty);
+    }
+
+    public static Color ColorFor(IngredientKind kind, double doneness, double burn)
+    {
+        var (raw, cooked) = kind switch
+        {
+            IngredientKind.Chicken => (Color.FromRgb(0xF2, 0xC6, 0xB0), Color.FromRgb(0xD9, 0x96, 0x4B)),
+            IngredientKind.Potato => (Color.FromRgb(0xF3, 0xE3, 0xA0), Color.FromRgb(0xE0, 0xA8, 0x3A)),
+            _ => (Color.FromRgb(0x7C, 0xC8, 0x5A), Color.FromRgb(0x4A, 0x86, 0x30)),
+        };
+        var burnt = Color.FromRgb(0x3A, 0x2A, 0x1E);
+        var color = Mix(raw, cooked, Math.Clamp(doneness, 0, 1));
+        return Mix(color, burnt, Math.Clamp(burn, 0, 1));
+    }
+
+    private static Color Mix(Color from, Color to, double amount) => Color.FromRgb(
+        (byte)(from.R + (to.R - from.R) * amount),
+        (byte)(from.G + (to.G - from.G) * amount),
+        (byte)(from.B + (to.B - from.B) * amount));
+}
