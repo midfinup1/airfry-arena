@@ -1,19 +1,19 @@
 using AirFryArena.Network.Protocol;
 using AirFryArena.Network.Sessions;
+using AirFryArena.Simulation;
 using static AirFryArena.Network.Protocol.IngredientKind;
 
 namespace AirFryArena.Client.Game;
 
-// ВРЕМЕННАЯ реализация правил и приготовления для проверки интерфейса.
-// Заменяется адаптером Core (участник 1) и Simulation (участник 2), когда они будут готовы:
-// интерфейс работает только через IHostedRound и BoardDetails.
+// Игровой раунд, использующий физическую модель приготовления из AirFryArena.Simulation.
 public sealed class PracticeRound(TimeSpan duration) : IHostedRound
 {
     public const int SlotCount = 6;
     public const int PlateLimit = 6;
     public const double MinTemperature = 80;
     public const double MaxTemperature = 200;
-    private const double RoomTemperature = 25;
+
+    private static readonly SimulationSettings Settings = SimulationSettings.CreateDefault();
 
     private static readonly IngredientKind[][] Orders =
     [
@@ -71,38 +71,28 @@ public sealed class PracticeRound(TimeSpan duration) : IHostedRound
             players[0].ToState(), players[1].ToState());
     }
 
-    private sealed record Profile(double CookSeconds, double BurnSeconds);
-
-    private static Profile ProfileOf(IngredientKind kind) => kind switch
+    private static ProductType ToProductType(IngredientKind kind) => kind switch
     {
-        Chicken => new Profile(40, 22),
-        Potato => new Profile(28, 18),
-        _ => new Profile(16, 12),
+        Chicken => ProductType.Chicken,
+        Potato => ProductType.Potato,
+        Broccoli => ProductType.Broccoli,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Неизвестный тип ингредиента."),
     };
 
-    private sealed class Item(IngredientKind kind)
+    private sealed class Item(IngredientKind kind, int simId)
     {
         public Guid Id { get; } = Guid.NewGuid();
         public IngredientKind Kind { get; } = kind;
+        public int SimId { get; } = simId;
         public int? Slot { get; set; }
-        public double Doneness { get; set; }
-        public double CrustBottom { get; set; }
-        public double CrustTop { get; set; }
-        public double Burn { get; set; }
-        public bool Flipped { get; set; }
-
-        public IngredientDetails ToDetails() => new(Id, Kind, Slot, Math.Round(Doneness, 3),
-            Math.Round(Math.Min(1, (CrustBottom + CrustTop) / 2), 3), Math.Round(Math.Min(1, Burn), 3), Flipped);
     }
 
     private sealed class Board(Guid playerId)
     {
+        private readonly AirFryerSimulation _simulation = new(Settings);
         private readonly List<Item> _items = [];
         private int _orderIndex;
         private TimeSpan _orderStarted;
-        private bool _open;
-        private double _target = 180;
-        private double _air = RoomTemperature;
 
         public Guid PlayerId { get; } = playerId;
         public int Score { get; private set; }
@@ -110,34 +100,13 @@ public sealed class PracticeRound(TimeSpan duration) : IHostedRound
 
         public void Cook(double seconds)
         {
-            // Воздух нагревается при закрытой корзине и остывает при открытой.
-            var goal = _open ? RoomTemperature : _target;
-            _air += (goal - _air) * Math.Min(1, seconds * (_open ? 0.15 : 0.25));
-            if (_open)
-                return;
-
-            var heat = Math.Max(0, (_air - 70) / 110);
-            var inBasket = _items.Where(item => item.Slot != null).ToList();
-            var fill = 1 - 0.06 * Math.Max(0, inBasket.Count - 1);
-            foreach (var item in inBasket)
+            var remaining = seconds;
+            var maxStep = Settings.DefaultTimeStepSeconds;
+            while (remaining > 1e-9)
             {
-                var profile = ProfileOf(item.Kind);
-                var rate = seconds * heat * fill;
-                item.Doneness += rate / profile.CookSeconds;
-                if (item.Flipped)
-                {
-                    item.CrustTop += rate / profile.CookSeconds;
-                    item.CrustBottom += 0.4 * rate / profile.CookSeconds;
-                }
-                else
-                {
-                    item.CrustBottom += rate / profile.CookSeconds;
-                    item.CrustTop += 0.4 * rate / profile.CookSeconds;
-                }
-                // Подгорает пережаренный продукт или сторона, которую давно не переворачивали.
-                var over = Math.Max(item.Doneness - 1.15, Math.Max(item.CrustBottom, item.CrustTop) - 1.3);
-                if (over > 0)
-                    item.Burn += rate / profile.BurnSeconds;
+                var dt = Math.Min(remaining, maxStep);
+                _simulation.Step(dt);
+                remaining -= dt;
             }
         }
 
@@ -146,32 +115,34 @@ public sealed class PracticeRound(TimeSpan duration) : IHostedRound
             switch (command.Action)
             {
                 case PlayerActionKind.OpenBasket:
-                    if (_open)
+                    if (_simulation.ChamberState.IsBasketOpen)
                         return "Корзина уже открыта.";
-                    _open = true;
+                    _simulation.SetBasketOpen(true);
                     return null;
                 case PlayerActionKind.CloseBasket:
-                    if (!_open)
+                    if (!_simulation.ChamberState.IsBasketOpen)
                         return "Корзина уже закрыта.";
-                    _open = false;
+                    _simulation.SetBasketOpen(false);
                     return null;
                 case PlayerActionKind.SetTemperature:
                     if (command.Temperature is not { } value || value < MinTemperature || value > MaxTemperature)
                         return $"Температура должна быть от {MinTemperature:0} до {MaxTemperature:0} °C.";
-                    _target = value;
+                    _simulation.SetTargetTemperature(value);
                     return null;
                 case PlayerActionKind.SubmitOrder:
                     return Submit(now);
             }
 
-            if (!_open)
+            if (!_simulation.ChamberState.IsBasketOpen)
                 return "Сначала откройте корзину.";
 
             if (command.Action == PlayerActionKind.AddIngredient)
             {
                 if (CheckFreeSlot(command.SlotIndex) is { } slotError)
                     return slotError;
-                _items.Add(new Item(command.Ingredient!.Value) { Slot = command.SlotIndex });
+                var kind = command.Ingredient!.Value;
+                var simId = _simulation.AddProduct(ToProductType(kind), putInBasket: true);
+                _items.Add(new Item(kind, simId) { Slot = command.SlotIndex });
                 return null;
             }
 
@@ -191,7 +162,7 @@ public sealed class PracticeRound(TimeSpan duration) : IHostedRound
                 case PlayerActionKind.FlipIngredient:
                     if (item.Slot == null)
                         return "Переворачивать можно только продукт в корзине.";
-                    item.Flipped = !item.Flipped;
+                    _simulation.FlipProduct(item.SimId);
                     return null;
                 case PlayerActionKind.TakeIngredient:
                     if (item.Slot == null)
@@ -199,6 +170,7 @@ public sealed class PracticeRound(TimeSpan duration) : IHostedRound
                     if (_items.Count(candidate => candidate.Slot == null) >= PlateLimit)
                         return "На тарелке нет места.";
                     item.Slot = null;
+                    _simulation.RemoveProductFromBasket(item.SimId);
                     return null;
                 case PlayerActionKind.ReturnIngredient:
                     if (item.Slot != null)
@@ -206,6 +178,7 @@ public sealed class PracticeRound(TimeSpan duration) : IHostedRound
                     if (CheckFreeSlot(command.SlotIndex) is { } returnError)
                         return returnError;
                     item.Slot = command.SlotIndex;
+                    _simulation.ReturnProductToBasket(item.SimId);
                     return null;
                 default:
                     return "Неизвестное действие.";
@@ -229,21 +202,49 @@ public sealed class PracticeRound(TimeSpan duration) : IHostedRound
             if (!needed.SequenceEqual(served))
                 return $"Состав не совпадает с заказом: нужно {IngredientNames.Describe(Order).ToLowerInvariant()}.";
 
-            var points = plate.Sum(item => item.Burn >= 1 ? 1 : item.Doneness < 0.9 ? 3 : item.Burn > 0.3 ? 6 : 10);
+            var points = plate.Sum(item => _simulation.GetProductState(item.SimId).Stage switch
+            {
+                ProductStage.Burnt => 1,
+                ProductStage.Overcooked => 6,
+                ProductStage.Ready => 10,
+                _ => 3,
+            });
             var seconds = (now - _orderStarted).TotalSeconds;
             points += (int)Math.Max(0, 10 - seconds / 6);
             Score += points;
+            foreach (var item in plate)
+                _simulation.RemoveProduct(item.SimId);
             _items.RemoveAll(item => item.Slot == null);
             _orderIndex++;
             _orderStarted = now;
             return null;
         }
 
+        private IngredientDetails ToDetails(Item item)
+        {
+            var state = _simulation.GetProductState(item.SimId);
+            return new IngredientDetails(
+                item.Id,
+                item.Kind,
+                item.Slot,
+                Math.Round(state.Doneness, 3),
+                Math.Round(state.Crust, 3),
+                Math.Round(state.Burn, 3),
+                state.IsFlipped);
+        }
+
         public PlayerState ToState()
         {
-            var details = new BoardDetails(_open, _target, Math.Round(_air, 1), SlotCount, _orderIndex + 1, Order,
-                _items.Where(item => item.Slot != null).Select(item => item.ToDetails()).ToList(),
-                _items.Where(item => item.Slot == null).Select(item => item.ToDetails()).ToList());
+            var chamber = _simulation.ChamberState;
+            var details = new BoardDetails(
+                chamber.IsBasketOpen,
+                chamber.TargetAirTemperatureC,
+                Math.Round(chamber.CurrentAirTemperatureC, 1),
+                SlotCount,
+                _orderIndex + 1,
+                Order,
+                _items.Where(item => item.Slot != null).Select(ToDetails).ToList(),
+                _items.Where(item => item.Slot == null).Select(ToDetails).ToList());
             return new PlayerState(PlayerId, Score, IngredientNames.Describe(Order), BoardDetailsJson.ToElement(details));
         }
     }

@@ -9,4 +9,7 @@ public sealed record ProductVisualState(
     double Crust,
     double Burn,
     bool IsInBasket,
-    RgbColor Color);
+    RgbColor Color,
+    bool IsFlipped = false,
+    double BottomCrust = 0.0,
+    double TopCrust = 0.0);

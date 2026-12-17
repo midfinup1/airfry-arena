@@ -57,6 +57,9 @@ public sealed class ProductVisualMapper
             Crust: state.Crust,
             Burn: state.Burn,
             IsInBasket: state.IsInBasket,
-            Color: CalculateColor(state));
+            Color: CalculateColor(state),
+            IsFlipped: state.IsFlipped,
+            BottomCrust: state.BottomCrust,
+            TopCrust: state.TopCrust);
     }
 }

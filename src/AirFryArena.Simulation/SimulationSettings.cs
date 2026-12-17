@@ -4,7 +4,7 @@ public sealed class SimulationSettings
 {
     public double AmbientTemperatureC { get; init; } = 20.0;
     public double MinAirTemperatureC { get; init; } = 80.0;
-    public double MaxAirTemperatureC { get; init; } = 220.0;
+    public double MaxAirTemperatureC { get; init; } = 200.0;
     public double DefaultTargetAirTemperatureC { get; init; } = 180.0;
     public double RoundDurationSeconds { get; init; } = 180.0;
     public double DefaultTimeStepSeconds { get; init; } = 0.1;
@@ -27,6 +27,13 @@ public sealed class SimulationSettings
     public double ReadyDonenessThreshold { get; init; } = 0.85;
     public double OvercookedBurnThreshold { get; init; } = 0.25;
     public double BurntThreshold { get; init; } = 0.65;
+
+// Параметры переворота и равномерности обжарки
+public double PassiveSideCrustFactor { get; init; } = 0.35;
+public double UnevenCookingPenalty { get; init; } = 0.20;
+public double UnflippedBurnPenalty { get; init; } = 0.85;
+public double OverexposedSideCrustThreshold { get; init; } = 0.95;
+public double OverexposedSideBurnIntensity { get; init; } = 0.45;
 
     public required IReadOnlyDictionary<ProductType, ProductThermalProfile> Products { get; init; }
 
@@ -75,13 +82,13 @@ public sealed class SimulationSettings
                 Type: ProductType.Broccoli,
                 DisplayName: "Брокколи",
                 InitialTemperatureC: 10.0,
-                HeatingCoefficient: 0.080,
+                HeatingCoefficient: 0.075,
                 CoolingCoefficient: 0.035,
-                TargetCookingTemperatureC: 120.0,
-                BurnStartTemperatureC: 155.0,
-                CookingSpeedFactor: 1.6,
-                CrustSpeedFactor: 0.8,
-                BurnSpeedFactor: 1.4)
+                TargetCookingTemperatureC: 115.0,
+                BurnStartTemperatureC: 165.0,
+                CookingSpeedFactor: 2.2,
+                CrustSpeedFactor: 0.85,
+                BurnSpeedFactor: 1.1)
         }
     };
 }

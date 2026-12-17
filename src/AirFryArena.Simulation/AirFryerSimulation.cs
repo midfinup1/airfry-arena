@@ -74,7 +74,18 @@ public sealed class AirFryerSimulation
 
         _products[productId] = _cookingCalculator.ReturnToBasket(current);
     }
+public void FlipProduct(int productId)
+    {
+        var current = GetProductState(productId);
+        if (!current.IsInBasket)
+        {
+            throw new InvalidOperationException("Переворачивать можно только продукт в корзине.");
+        }
 
+        _products[productId] = _cookingCalculator.Flip(current);
+    }
+
+    public bool RemoveProduct(int productId) => _products.Remove(productId);
     public ProductCookingState GetProductState(int productId)
     {
         if (!_products.TryGetValue(productId, out var state))
