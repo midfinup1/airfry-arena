@@ -17,6 +17,8 @@ public sealed class SceneRenderer : IDisposable
     private Mesh _ring;
     private Mesh _body;
     private Mesh _basket;
+    private const float BasketTravel = 1.89f;
+    private readonly Dictionary<Guid, float> _turns = [];
     private float _travel;
     private readonly System.Diagnostics.Stopwatch _clock = new();
     public bool IsMoving { get; private set; }
@@ -89,7 +91,7 @@ public sealed class SceneRenderer : IDisposable
         return new Mesh(buffer, vertices.Length / 9);
     }
 
-    public void Render(int framebuffer, int width, int height, bool open, Portion?[] slots)
+    public void Render(int framebuffer, int width, int height, bool open, Portion?[] slots, int? selected, int? hover)
     {
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, framebuffer);
         GL.Viewport(0, 0, width, height);
@@ -104,7 +106,7 @@ public sealed class SceneRenderer : IDisposable
         _travel = Math.Clamp(_travel + (open ? dt : -dt) / .48f, 0, 1);
         IsMoving = _travel != (open ? 1f : 0f);
         float eased = _travel * _travel * (3 - 2 * _travel);
-        float slide = 1.89f * eased;
+        float slide = BasketTravel * eased;
         var target = Vector3.Lerp(new(0, 1.65f, .25f), new(0, 1.55f, 1.1f), eased);
         var direction = Vector3.Normalize(Vector3.Lerp(new(.38f, .36f, 1), new(.05f, 3.2f, 1), eased));
         float distance = (7.65f + 2.25f * eased) / Math.Min(1, aspect);
@@ -115,17 +117,52 @@ public sealed class SceneRenderer : IDisposable
         for (int i = 0; i < slots.Length; i++)
         {
             var center = SlotCenter(i, slide);
-            Draw(_ring, Matrix4x4.CreateTranslation(center), new(.43f, .5f, .55f));
+            var ring = i == selected ? new Vector3(1.3f, .76f, .14f)
+                : i == hover ? new Vector3(.35f, 1.15f, 1.2f) : new Vector3(.43f, .5f, .55f);
+            Draw(_ring, Matrix4x4.CreateTranslation(center), ring);
             if (slots[i] is not { } item) continue;
-            var model = Matrix4x4.CreateRotationZ(item.Flipped ? MathF.PI : 0) *
-                Matrix4x4.CreateTranslation(center + new Vector3(0, .16f, 0));
-            Draw(_food[item.Kind], model, item.Color);
+            float goal = item.Flipped ? 1 : 0;
+            float previous = _turns.GetValueOrDefault(item.Id, goal);
+            float turn = previous + Math.Clamp(goal - previous, -dt * 3, dt * 3);
+            _turns[item.Id] = turn;
+            IsMoving |= turn != goal;
+            var model = Matrix4x4.CreateRotationZ(turn * MathF.PI) *
+                Matrix4x4.CreateTranslation(center + new Vector3(0, .16f + .15f * MathF.Sin(turn * MathF.PI), 0));
+            var crust = Vector3.Lerp(Vector3.One, new(1, .77f, .54f), Math.Clamp(item.Crust, 0, 1));
+            Draw(_food[item.Kind], model, item.Color * crust);
             if (item.Kind == FoodKind.Chicken) Draw(_bone, model, new(.99f, .91f, .78f));
+        }
+        foreach (var id in _turns.Keys)
+        {
+            bool present = false;
+            foreach (var slot in slots) present |= slot?.Id == id;
+            if (!present) _turns.Remove(id);
         }
         for (int i = 0; i < 3; i++) GL.DisableVertexAttribArray(i);
         GL.BindBuffer(BufferTarget.ArrayBuffer, 0);
         GL.UseProgram(0);
         GL.Disable(EnableCap.DepthTest);
+    }
+
+    // Преобразуем координаты указателя в луч через ближнюю и дальнюю плоскости камеры.
+    public int? Pick(float x, float y)
+    {
+        if (_travel < 1 || !Matrix4x4.Invert(_camera, out var inverse)) return null;
+        Vector3 Unproject(float depth)
+        {
+            var point = Vector4.Transform(new Vector4(2 * x - 1, 1 - 2 * y, depth, 1), inverse);
+            return new Vector3(point.X, point.Y, point.Z) / point.W;
+        }
+
+        var origin = Unproject(0);
+        var ray = Unproject(1) - origin;
+        var hit = origin + ray * ((.58f - origin.Y) / ray.Y);
+        for (int i = 0; i < 6; i++)
+        {
+            var delta = hit - SlotCenter(i, BasketTravel);
+            if (Math.Abs(delta.X) <= .31f && Math.Abs(delta.Z) <= .4f) return i;
+        }
+        return null;
     }
 
     private static Vector3 SlotCenter(int i, float slide) =>

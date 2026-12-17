@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Input;
 using AirFryArena.Client.Game;
 using AirFryArena.Network.Protocol;
 using System.Numerics;
@@ -42,6 +43,7 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
     {
         base.OnPropertyChanged(change);
         if (change.Property != BoardProperty) return;
+        if (Board?.BasketOpen != true) _hover = null;
         Array.Clear(_slots);
         if (Board is { } board)
         {
@@ -63,6 +65,38 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
     }
 
     private SceneRenderer? _scene;
+    private int? _hover;
+
+    private int? Pick(Point point) => Board?.BasketOpen == true && Ready
+        ? _scene?.Pick((float)(point.X / Bounds.Width), (float)(point.Y / Bounds.Height))
+        : null;
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        int? slot = Pick(e.GetPosition(this));
+        if (_hover == slot) return;
+        _hover = slot;
+        RequestNextFrameRendering();
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        _hover = null;
+        RequestNextFrameRendering();
+    }
+
+    protected override async void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        var pointer = e.GetCurrentPoint(this);
+        if (!pointer.Properties.IsLeftButtonPressed || DataContext is not GameViewModel game) return;
+        if (Pick(pointer.Position) is not int index) return;
+        e.Handled = true;
+        await game.ClickSlotAsync(index);
+        RequestNextFrameRendering();
+    }
 
     protected override void OnOpenGlInit(GlInterface gl)
     {
@@ -76,7 +110,9 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
         var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
         var size = PixelSize.FromSize(Bounds.Size, scale);
         if (_scene == null || size.Width <= 0 || size.Height <= 0) return;
-        _scene.Render(fb, size.Width, size.Height, Board?.BasketOpen == true, _slots);
+        var game = DataContext as GameViewModel;
+        var selected = game?.SelectedIngredient?.Slot ?? game?.SelectedSlot;
+        _scene.Render(fb, size.Width, size.Height, Board?.BasketOpen == true, _slots, selected, _hover);
         if (_scene.IsMoving) RequestNextFrameRendering();
         Ready = true;
     }
