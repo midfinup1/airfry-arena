@@ -9,6 +9,13 @@ public sealed class SimulationSettings
     public double RoundDurationSeconds { get; init; } = 180.0;
     public double DefaultTimeStepSeconds { get; init; } = 0.1;
 
+    // Параметры камеры аэрогриля и загрузки корзины
+    public double ChamberHeatingCoefficient { get; init; } = 0.20;
+    public double ChamberClosedCoolingCoefficient { get; init; } = 0.08;
+    public double ChamberOpenCoolingCoefficient { get; init; } = 0.35;
+    public int BasketCapacity { get; init; } = 6;
+    public double MaxLoadHeatingPenalty { get; init; } = 0.35;
+
     public required IReadOnlyDictionary<ProductType, ProductThermalProfile> Products { get; init; }
 
     public ProductThermalProfile GetProductProfile(ProductType type)
