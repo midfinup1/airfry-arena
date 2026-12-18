@@ -110,6 +110,7 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
         try
         {
             GL.LoadBindings(new Bindings(gl));
+            if (GlVersion.Type == GlProfileType.OpenGL) OpenTK.Graphics.OpenGL4.GL.LoadBindings(new Bindings(gl));
             _scene = new SceneRenderer();
             _scene.Initialize(GlVersion.Type == GlProfileType.OpenGLES);
         }
