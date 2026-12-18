@@ -17,10 +17,9 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow
-            {
-                DataContext = new MainViewModel(),
-            };
+            var main = new MainViewModel();
+            desktop.MainWindow = new MainWindow { DataContext = main };
+            desktop.MainWindow.Closed += (_, _) => main.Dispose();
         }
 
         base.OnFrameworkInitializationCompleted();

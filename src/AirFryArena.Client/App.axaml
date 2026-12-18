@@ -52,11 +52,11 @@
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="FontSize" Value="14" />
         </Style>
-        <Style Selector="TextBlock.warning">
-            <Setter Property="Foreground" Value="{StaticResource Peach}" />
-        </Style>
         <Style Selector="TextBlock.good">
             <Setter Property="Foreground" Value="{StaticResource Mint}" />
+        </Style>
+        <Style Selector="TextBlock.warning">
+            <Setter Property="Foreground" Value="{StaticResource Peach}" />
         </Style>
         <Style Selector="TextBlock.name">
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -87,7 +87,7 @@
             <Setter Property="Template">
                 <ControlTemplate>
                     <Panel>
-                        <ContentPresenter Name="PART_ContentPresenter"
+                        <ContentPresenter Name="ButtonFace"
                             Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                             Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}"
                             CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}"
@@ -109,7 +109,7 @@
             <Setter Property="BorderBrush" Value="White" />
             <Setter Property="BorderThickness" Value="2" />
         </Style>
-        <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Button:disabled /template/ ContentPresenter#ButtonFace">
             <Setter Property="Background" Value="#363454" />
             <Setter Property="Foreground" Value="#CCCAE0" />
             <Setter Property="BorderBrush" Value="#474465" />

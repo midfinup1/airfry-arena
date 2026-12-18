@@ -117,7 +117,9 @@
                                         <Image Height="32" Source="{Binding Ingredient.Icon, FallbackValue={x:Null}}"/>
                                         <TextBlock Text="{Binding Ingredient.DonenessText, FallbackValue=''}" FontSize="13" FontWeight="Bold"
                                                    Classes.good="{Binding Ingredient.Ready, FallbackValue=False}" Classes.warning="{Binding Ingredient.Danger, FallbackValue=False}" HorizontalAlignment="Center"/>
-                                        <ProgressBar Value="{Binding Ingredient.Doneness, FallbackValue=0}" Width="48" HorizontalAlignment="Center"/>
+                                        <Border Width="46" HorizontalAlignment="Center" ClipToBounds="True">
+                                            <ProgressBar Value="{Binding Ingredient.Doneness, FallbackValue=0}" MinWidth="0" Width="46"/>
+                                        </Border>
                                     </StackPanel>
                                     <Border IsVisible="{Binding Ingredient.Danger, FallbackValue=False}" Background="#FF906F"
                                             CornerRadius="8" Width="16" Height="16" VerticalAlignment="Top" HorizontalAlignment="Right">
@@ -167,10 +169,14 @@
                         <TextBlock Classes="note" Text="Для подачи нужно от 85% готовности."/>
                     </StackPanel>
                     <StackPanel IsVisible="{Binding HasSelection}" MinHeight="149" Spacing="9">
-                        <Grid ColumnDefinitions="*,Auto">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                             <TextBlock Classes="h2" Text="{Binding SelectedIngredient.Name, FallbackValue=''}"/>
                             <TextBlock Grid.Column="1" Text="{Binding SelectedIngredient.StateText, FallbackValue=''}" Classes="muted"
                                        Classes.good="{Binding SelectedIngredient.Ready, FallbackValue=False}" Classes.warning="{Binding SelectedIngredient.Danger, FallbackValue=False}"/>
+                            <Button Grid.Column="2" Width="24" Height="24" MinHeight="0" Padding="0" CornerRadius="7"
+                                    AutomationProperties.Name="Снять выбор" ToolTip.Tip="Снять выбор" Command="{Binding ClearSelection}">
+                                <PathIcon Width="10" Height="10" Data="M0 2L2 0L8 6L14 0L16 2L10 8L16 14L14 16L8 10L2 16L0 14L6 8Z"/>
+                            </Button>
                         </Grid>
                         <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="10">
                             <TextBlock Text="Готовность" Classes="muted"/>

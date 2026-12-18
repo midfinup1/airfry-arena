@@ -226,6 +226,7 @@ public class GameViewModel : ViewModelBase
     public void Hotter() => TargetTemperature += 10;
     public void Cooler() => TargetTemperature -= 10;
     public void SelectPlate(IngredientViewModel item) => SelectIngredient(item.Id);
+    public void ClearSelection() => SelectIngredient(null);
     public Task SelectSlot(SlotViewModel slot) => ClickSlotAsync(slot.Index);
 
     protected override void OnDisposing() => _match.MessageReceived -= OnMessage;
