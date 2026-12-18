@@ -1,0 +1,301 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using OpenTK.Graphics.ES20;
+
+namespace AirFryArena.Rendering;
+
+public sealed class SceneRenderer : IDisposable
+{
+    private int _program;
+    private int _vao;
+    private readonly List<int> _buffers = [];
+    private readonly float[] _matrix = new float[16];
+    private int _transform;
+    private int _model;
+    private int _tint;
+    private int _eye;
+    private int _surface;
+    private int _variation;
+    private int _backRow;
+    private int _frontRow;
+    private Matrix4x4 _camera;
+    private readonly Dictionary<FoodKind, Mesh> _food = [];
+    private Mesh _bone;
+    private Mesh _ring;
+    private Mesh _body;
+    private Mesh _basket;
+    private const float BasketTravel = 1.89f;
+    private readonly Dictionary<Guid, float> _turns = [];
+    private float _travel;
+    private readonly System.Diagnostics.Stopwatch _clock = new();
+    public bool IsMoving { get; private set; }
+    private readonly record struct Mesh(int Buffer, int Count);
+
+    public void Initialize(bool es)
+    {
+        if (!es) _vao = OpenTK.Graphics.OpenGL4.GL.GenVertexArray();
+        string header = es ? "#version 100\nprecision highp float;\n" : "#version 150\n";
+        string input = es ? "attribute" : "in";
+        string output = es ? "varying" : "out";
+        _program = GL.CreateProgram();
+        Attach(ShaderType.VertexShader, header + $$"""
+            {{input}} vec3 position;
+            {{input}} vec3 normal;
+            {{input}} vec3 color;
+            uniform mat4 transform;
+            uniform mat4 model;
+            uniform vec3 tint;
+            uniform vec3 eye;
+            {{output}} vec3 shade;
+            {{output}} vec3 localPoint;
+            uniform vec3 surface;
+            void main() {
+                vec3 n = normalize(mat3(model) * normal);
+                float diffuse = max(dot(n, normalize(vec3(-0.5, 0.9, 0.6))), 0.0);
+                float rim = max(dot(n, normalize(vec3(0.7, 0.5, -0.5))), 0.0);
+                vec3 view = normalize(eye - (model * vec4(position, 1.0)).xyz);
+                vec3 halfway = normalize(view + normalize(vec3(-0.65, 0.85, 0.5)));
+                float highlight = pow(max(dot(n, halfway), 0.0), 32.0);
+                float edge = pow(1.0 - clamp(dot(view, n), 0.0, 1.0), 3.0);
+                shade = color * tint * (0.49 + 0.59 * diffuse + 0.28 * rim)
+                    + vec3(0.82, 0.91, 1.0) * (0.16 * highlight + 0.095 * edge);
+                localPoint = position;
+                if (surface.x > 0.0) {
+                    shade = color * tint * (0.37 + 0.69 * diffuse + 0.17 * rim)
+                        + vec3(1.0, 0.87, 0.65) * highlight * surface.z;
+                }
+                gl_Position = transform * vec4(position, 1.0);
+            }
+            """);
+        string varying = es ? "varying" : "in";
+        string pixel = es ? "gl_FragColor" : "pixel";
+        Attach(ShaderType.FragmentShader, header + $$"""
+            {{varying}} vec3 shade;
+            {{varying}} vec3 localPoint;
+            {{(es ? "" : "out vec4 pixel;")}}
+            uniform vec3 surface;
+            uniform float variation;
+            uniform vec3 backRow;
+            uniform vec3 frontRow;
+
+            float hash(vec3 p) {
+                p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+                p += dot(p, p.yzx + 33.33);
+                return fract((p.x + p.y) * p.z);
+            }
+
+            float noise(vec3 p) {
+                vec3 cell = floor(p);
+                vec3 w = fract(p);
+                w = w * w * (3.0 - 2.0 * w);
+                vec3 dx = vec3(1,0,0), dy = vec3(0,1,0), dz = vec3(0,0,1);
+                return mix(
+                    mix(mix(hash(cell), hash(cell+dx), w.x), mix(hash(cell+dy), hash(cell+dy+dx), w.x), w.y),
+                    mix(mix(hash(cell+dz), hash(cell+dz+dx), w.x), mix(hash(cell+dy+dz), hash(cell+dy+dz+dx), w.x), w.y),
+                    w.z);
+            }
+
+            void main() {
+                vec3 result = shade;
+                if (surface.x > 0.0) {
+                    // Keep the grain attached to the mesh during a flip.
+                    vec3 p = localPoint + vec3(variation, 0.0, -variation);
+                    float grain = noise(p * 117.0);
+                    float mottling = noise(p * 19.0);
+                    float roast = smoothstep(0.42, 0.84, 0.55 * mottling + 0.45 * noise(p * 8.0));
+                    result *= 0.82 + 0.22 * mottling + 0.2 * grain;
+                    if (surface.x > 2.5) {
+                        float buds = 1.0 - smoothstep(0.03, 0.14, localPoint.z);
+                        result *= mix(1.04, 0.83 + 0.49 * grain, buds);
+                    } else {
+                        float spots = smoothstep(0.78, 0.96, noise(p * 65.0));
+                        result *= 1.0 - spots * 0.46;
+                        result *= mix(vec3(1), vec3(0.59, 0.31, 0.14), roast * surface.y);
+                    }
+                } else if (surface.x < 0.0 && localPoint.y < 0.5) {
+                    vec3 x = (localPoint.x - vec3(-0.62, 0.0, 0.62)) / 0.31;
+                    vec2 z = (localPoint.z - vec2(-0.34, 0.46)) / 0.41;
+                    vec3 mask = backRow * exp(-z.x*z.x) + frontRow * exp(-z.y*z.y);
+                    result *= 1.0 - 0.77 * dot(exp(-x*x), mask);
+                }
+                {{pixel}} = vec4(result, 1.0);
+            }
+            """);
+        GL.BindAttribLocation(_program, 0, "position");
+        GL.BindAttribLocation(_program, 1, "normal");
+        GL.BindAttribLocation(_program, 2, "color");
+        GL.LinkProgram(_program);
+        GL.GetProgram(_program, GetProgramParameterName.LinkStatus, out int linked);
+        if (linked == 0) throw new InvalidOperationException(GL.GetProgramInfoLog(_program));
+        _transform = GL.GetUniformLocation(_program, "transform");
+        _model = GL.GetUniformLocation(_program, "model");
+        _eye = GL.GetUniformLocation(_program, "eye");
+        _tint = GL.GetUniformLocation(_program, "tint");
+        _variation = GL.GetUniformLocation(_program, "variation");
+        _surface = GL.GetUniformLocation(_program, "surface");
+        _backRow = GL.GetUniformLocation(_program, "backRow");
+        _frontRow = GL.GetUniformLocation(_program, "frontRow");
+        var model = AirFryerModel.Load();
+        _body = Upload(model.Body);
+        _basket = Upload(model.Basket);
+        foreach (FoodKind kind in Enum.GetValues<FoodKind>())
+            _food.Add(kind, Upload(Ingredients.Create(kind)));
+        _bone = Upload(Ingredients.Bone());
+        _ring = Upload(Ingredients.Ring());
+        _clock.Start();
+    }
+
+    private void Attach(ShaderType type, string source)
+    {
+        int shader = GL.CreateShader(type);
+        try
+        {
+            GL.ShaderSource(shader, source);
+            GL.CompileShader(shader);
+            GL.GetShader(shader, ShaderParameter.CompileStatus, out int compiled);
+            if (compiled == 0) throw new InvalidOperationException(GL.GetShaderInfoLog(shader));
+            GL.AttachShader(_program, shader);
+        }
+        finally { GL.DeleteShader(shader); }
+    }
+
+    private Mesh Upload(float[] vertices)
+    {
+        int buffer = GL.GenBuffer();
+        _buffers.Add(buffer);
+        GL.BindBuffer(BufferTarget.ArrayBuffer, buffer);
+        GL.BufferData(BufferTarget.ArrayBuffer, vertices.Length * sizeof(float), vertices, BufferUsageHint.StaticDraw);
+        return new Mesh(buffer, vertices.Length / 9);
+    }
+
+    public void Render(int framebuffer, int width, int height, bool open, Portion?[] slots, int? selected, int? hover)
+    {
+        if (_vao != 0) OpenTK.Graphics.OpenGL4.GL.BindVertexArray(_vao);
+        GL.BindFramebuffer(FramebufferTarget.Framebuffer, framebuffer);
+        GL.Viewport(0, 0, width, height);
+        GL.Enable(EnableCap.DepthTest);
+        GL.ClearColor(.078f, .125f, .165f, 1);
+        GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+        GL.UseProgram(_program);
+        for (int i = 0; i < 3; i++) GL.EnableVertexAttribArray(i);
+        float dt = Math.Min(.1f, (float)_clock.Elapsed.TotalSeconds);
+        _clock.Restart();
+        _travel = Math.Clamp(_travel + (open ? dt : -dt) / .48f, 0, 1);
+        IsMoving = _travel != (open ? 1f : 0f);
+        float eased = _travel * _travel * (3 - 2 * _travel);
+        float slide = BasketTravel * eased;
+        UpdateCamera((float)width / height, eased);
+        Draw(_body, Matrix4x4.Identity, Vector3.One);
+        float Occupied(int index) => slots[index].HasValue ? 1f : 0f;
+        GL.Uniform3(_backRow, Occupied(0), Occupied(1), Occupied(2));
+        GL.Uniform3(_frontRow, Occupied(3), Occupied(4), Occupied(5));
+        Draw(_basket, Matrix4x4.CreateTranslation(0, 0, slide), Vector3.One, new(-1, 0, 0));
+        DrawContents(slots, selected, hover, slide, dt);
+        for (int i = 0; i < 3; i++) GL.DisableVertexAttribArray(i);
+        GL.BindBuffer(BufferTarget.ArrayBuffer, 0);
+        GL.UseProgram(0);
+        GL.Disable(EnableCap.DepthTest);
+        if (_vao != 0) OpenTK.Graphics.OpenGL4.GL.BindVertexArray(0);
+    }
+
+    private void UpdateCamera(float aspect, float eased)
+    {
+        var basketCenter = (SlotCenter(0, BasketTravel) + SlotCenter(5, BasketTravel)) / 2;
+        var target = Vector3.Lerp(new(0, 1.65f, .25f), basketCenter, eased);
+        var direction = Vector3.Normalize(Vector3.Lerp(new(.38f, .36f, 1), new(0, 3.2f, 1), eased));
+        float distance = float.Lerp(7.65f, 3.35f, eased) / Math.Min(1, aspect);
+        var eye = target + direction * distance;
+        GL.Uniform3(_eye, eye.X, eye.Y, eye.Z);
+        var view = Matrix4x4.CreateLookAt(eye, target, Vector3.UnitY);
+        _camera = view * Matrix4x4.CreatePerspectiveFieldOfView(.65f, aspect, .1f, 100);
+    }
+
+    private void DrawContents(Portion?[] slots, int? selected, int? hover, float slide, float dt)
+    {
+        for (int i = 0; i < slots.Length; i++)
+        {
+            var center = SlotCenter(i, slide);
+            var ring = i == selected ? new Vector3(1.3f, .76f, .14f)
+                : i == hover ? new Vector3(.35f, 1.15f, 1.2f) : new Vector3(.43f, .5f, .55f);
+            Draw(_ring, Matrix4x4.CreateTranslation(center), ring);
+            if (slots[i] is not { } item) continue;
+            float goal = item.Flipped ? 1 : 0;
+            float previous = _turns.GetValueOrDefault(item.Id, goal);
+            float turn = previous + Math.Clamp(goal - previous, -dt * 3, dt * 3);
+            _turns[item.Id] = turn;
+            IsMoving |= turn != goal;
+            float yaw = (item.Id.GetHashCode() & 255) / 255f * .32f - .16f;
+            GL.Uniform1(_variation, yaw);
+            float lift = item.Kind == FoodKind.Potato ? .08f : .141f;
+            var model = Matrix4x4.CreateRotationZ(turn * MathF.PI) * Matrix4x4.CreateRotationY(yaw) *
+                Matrix4x4.CreateTranslation(center + new Vector3(0, lift + .22f * MathF.Sin(turn * MathF.PI), 0));
+            var browned = item.Kind == FoodKind.Broccoli ? new Vector3(1.12f, .95f, .64f) : new Vector3(1, .82f, .58f);
+            var crust = Vector3.Lerp(Vector3.One, browned, Math.Clamp(item.Crust, 0, 1));
+            var material = item.Kind switch
+            {
+                FoodKind.Chicken => new Vector3(1, item.Crust, .15f),
+                FoodKind.Potato => new Vector3(2, item.Crust, .065f),
+                _ => new Vector3(3, item.Crust, .03f)
+            };
+            Draw(_food[item.Kind], model, item.Color * crust, material);
+            if (item.Kind == FoodKind.Chicken) Draw(_bone, model, new(.99f, .91f, .78f));
+        }
+        foreach (var id in _turns.Keys)
+        {
+            bool present = false;
+            foreach (var slot in slots) present |= slot?.Id == id;
+            if (!present) _turns.Remove(id);
+        }
+    }
+
+    // Преобразуем координаты указателя в луч через ближнюю и дальнюю плоскости камеры.
+    public int? Pick(float x, float y)
+    {
+        if (_travel < 1 || !Matrix4x4.Invert(_camera, out var inverse)) return null;
+        Vector3 Unproject(float depth)
+        {
+            var point = Vector4.Transform(new Vector4(2 * x - 1, 1 - 2 * y, depth, 1), inverse);
+            return new Vector3(point.X, point.Y, point.Z) / point.W;
+        }
+
+        var origin = Unproject(0);
+        var ray = Unproject(1) - origin;
+        var hit = origin + ray * ((.58f - origin.Y) / ray.Y);
+        for (int i = 0; i < 6; i++)
+        {
+            var delta = hit - SlotCenter(i, BasketTravel);
+            if (Math.Abs(delta.X) <= .31f && Math.Abs(delta.Z) <= .4f) return i;
+        }
+        return null;
+    }
+
+    private static Vector3 SlotCenter(int i, float slide) =>
+        new((i % 3 - 1) * .62f, .5f, slide + (i / 3 == 0 ? -.34f : .46f));
+
+    private void Draw(Mesh mesh, Matrix4x4 model, Vector3 tint, Vector3 surface = default)
+    {
+        SetMatrix(_model, model);
+        SetMatrix(_transform, model * _camera);
+        GL.Uniform3(_surface, surface.X, surface.Y, surface.Z);
+        GL.Uniform3(_tint, tint.X, tint.Y, tint.Z);
+        GL.BindBuffer(BufferTarget.ArrayBuffer, mesh.Buffer);
+        for (int i = 0; i < 3; i++)
+            GL.VertexAttribPointer(i, 3, VertexAttribPointerType.Float, false, 36, i * 12);
+        GL.DrawArrays(PrimitiveType.Triangles, 0, mesh.Count);
+    }
+
+    private void SetMatrix(int location, Matrix4x4 value)
+    {
+        MemoryMarshal.Write(MemoryMarshal.AsBytes(_matrix.AsSpan()), in value);
+        GL.UniformMatrix4(location, 1, false, _matrix);
+    }
+
+    public void Dispose()
+    {
+        foreach (int buffer in _buffers) GL.DeleteBuffer(buffer);
+        _buffers.Clear();
+        if (_vao != 0) OpenTK.Graphics.OpenGL4.GL.DeleteVertexArray(_vao);
+        GL.DeleteProgram(_program);
+        _program = 0;
+    }
+}

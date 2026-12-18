@@ -1,7 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <EmbeddedResource Include="../../assets/models/airfryer.glb" LogicalName="airfryer.glb" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\AirFryArena.Core\AirFryArena.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OpenTK.Graphics" Version="4.9.4" />
   </ItemGroup>
 
   <PropertyGroup>
