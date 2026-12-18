@@ -4,14 +4,18 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/Arena.ico</ApplicationIcon>
+    <AssemblyName>AirFryArena</AssemblyName>
+    <RootNamespace>AirFryArena.Client</RootNamespace>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
   <ItemGroup>
+    <AvaloniaResource Include="Assets/*.png" />
     <PackageReference Include="Avalonia" Version="12.2.1" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.1" />
-    <PackageReference Include="ReactiveUI.Avalonia" Version="12.1.7" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
   </ItemGroup>
 
   <ItemGroup>

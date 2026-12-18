@@ -1,50 +1,47 @@
-using ReactiveUI;
-using ReactiveUI.Primitives;
-
 namespace AirFryArena.Client.ViewModels;
 
-public class MainMenuViewModel : ViewModelBase
+public class MainMenuViewModel(MainViewModel main, string? notice = null) : ViewModelBase
 {
-    private readonly MainViewModel _main;
-    private string _playerName;
+    private string _playerName = main.PlayerName;
 
-    public MainMenuViewModel(MainViewModel main, string? notice = null)
+    private bool _rulesOpen;
+    public bool RulesOpen
     {
-        _main = main;
-        _playerName = main.PlayerName;
-        Notice = notice;
-
-        var nameIsValid = this.WhenAnyValue(x => x.PlayerName)
-            .Select(name => !string.IsNullOrWhiteSpace(name) && name.Trim().Length <= 32);
-        PracticeCommand = ReactiveCommand.Create(() =>
-        {
-            SaveName();
-            _main.StartPractice();
-        }, nameIsValid);
-        HostCommand = ReactiveCommand.Create(() =>
-        {
-            SaveName();
-            _main.ShowConnect(isHost: true);
-        }, nameIsValid);
-        JoinCommand = ReactiveCommand.Create(() =>
-        {
-            SaveName();
-            _main.ShowConnect(isHost: false);
-        }, nameIsValid);
+        get => _rulesOpen;
+        set => Set(ref _rulesOpen, value);
     }
+    public void ShowRules() => RulesOpen = true;
+    public void HideRules() => RulesOpen = false;
 
     public string PlayerName
     {
         get => _playerName;
-        set => this.RaiseAndSetIfChanged(ref _playerName, value);
+        set
+        {
+            if (Set(ref _playerName, value))
+                Changed(nameof(ValidName));
+        }
     }
 
-    public string? Notice { get; }
+    public bool ValidName => !string.IsNullOrWhiteSpace(PlayerName) && PlayerName.Trim().Length <= 32
+        && !PlayerName.Any(char.IsControl);
+    public string? Notice => notice;
     public bool HasNotice => !string.IsNullOrEmpty(Notice);
 
-    public ReactiveCommand<RxVoid, RxVoid> PracticeCommand { get; }
-    public ReactiveCommand<RxVoid, RxVoid> HostCommand { get; }
-    public ReactiveCommand<RxVoid, RxVoid> JoinCommand { get; }
+    public void Practice()
+    {
+        if (!ValidName) return;
+        main.PlayerName = PlayerName.Trim();
+        main.StartPractice();
+    }
 
-    private void SaveName() => _main.PlayerName = PlayerName.Trim();
+    public void Host() => Connect(true);
+    public void Join() => Connect(false);
+
+    private void Connect(bool host)
+    {
+        if (!ValidName) return;
+        main.PlayerName = PlayerName.Trim();
+        main.ShowConnect(host);
+    }
 }

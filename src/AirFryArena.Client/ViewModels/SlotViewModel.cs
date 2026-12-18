@@ -1,5 +1,3 @@
-using ReactiveUI;
-
 namespace AirFryArena.Client.ViewModels;
 
 // Фиксированное место в корзине.
@@ -9,6 +7,7 @@ public class SlotViewModel(int index) : ViewModelBase
     private bool _isSelected;
 
     public int Index { get; } = index;
+    public int Number => Index + 1;
     public string Title => $"Место {Index + 1}";
 
     public IngredientViewModel? Ingredient
@@ -16,8 +15,8 @@ public class SlotViewModel(int index) : ViewModelBase
         get => _ingredient;
         set
         {
-            this.RaiseAndSetIfChanged(ref _ingredient, value);
-            this.RaisePropertyChanged(nameof(IsEmpty));
+            if (!Set(ref _ingredient, value)) return;
+            Changed(nameof(IsEmpty));
         }
     }
 
@@ -26,6 +25,6 @@ public class SlotViewModel(int index) : ViewModelBase
     public bool IsSelected
     {
         get => _isSelected;
-        set => this.RaiseAndSetIfChanged(ref _isSelected, value);
+        set => Set(ref _isSelected, value);
     }
 }

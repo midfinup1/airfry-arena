@@ -4,8 +4,6 @@ using AirFryArena.Client.Game;
 using AirFryArena.Client.Services;
 using AirFryArena.Network.Protocol;
 using AirFryArena.Network.Sessions;
-using ReactiveUI;
-using ReactiveUI.Primitives;
 
 namespace AirFryArena.Client.ViewModels;
 
@@ -16,7 +14,7 @@ public class ConnectViewModel : ViewModelBase
 
     private readonly MainViewModel _main;
     private CancellationTokenSource? _waiting;
-    private string _address = "127.0.0.1";
+    private string _address = "";
     private string _port = DefaultPort.ToString(CultureInfo.InvariantCulture);
     private string? _status;
     private string? _error;
@@ -28,41 +26,42 @@ public class ConnectViewModel : ViewModelBase
         IsHost = isHost;
         PlayerName = main.PlayerName;
         Title = isHost ? "Создать игру" : "Подключиться к игре";
-        var addresses = NetworkGameSession.LocalAddresses();
-        LocalAddresses = addresses.Count > 0
-            ? "Адреса этого компьютера: " + string.Join(", ", addresses)
-            : "Адрес в локальной сети не найден. На одном компьютере используйте 127.0.0.1.";
-
-        var inputValid = this.WhenAnyValue(x => x.Address, x => x.Port, x => x.IsBusy,
-            (address, port, busy) => !busy && (IsHost || !string.IsNullOrWhiteSpace(address))
-                && TryParsePort(port, out _));
-        ConnectCommand = ReactiveCommand.CreateFromTask(ConnectAsync, inputValid);
-        CancelCommand = ReactiveCommand.Create(Cancel);
+        if (isHost)
+        {
+            var addresses = NetworkGameSession.LocalAddresses();
+            HostAddress = addresses.FirstOrDefault();
+            OtherAddresses = string.Join(", ", addresses.Skip(1));
+        }
     }
 
     public bool IsHost { get; }
     public bool IsGuest => !IsHost;
     public string Title { get; }
     public string PlayerName { get; }
-    public string LocalAddresses { get; }
+    public string? HostAddress { get; }
+    public string OtherAddresses { get; } = "";
+    public bool HasOtherAddresses => OtherAddresses.Length > 0;
+    public string HostHint => HostAddress == null
+        ? "Сетевой адрес не найден. Подключитесь к сети и откройте этот экран заново. Для двух окон на одном компьютере используйте 127.0.0.1."
+        : "Передайте сопернику адрес и порт. Оба компьютера должны быть в одной сети.";
     public string ConnectButtonText => IsHost ? "Создать и ждать игрока" : "Подключиться";
 
     public string Address
     {
         get => _address;
-        set => this.RaiseAndSetIfChanged(ref _address, value);
+        set { if (Set(ref _address, value)) Changed(nameof(CanConnect)); }
     }
 
     public string Port
     {
         get => _port;
-        set => this.RaiseAndSetIfChanged(ref _port, value);
+        set { if (Set(ref _port, value)) Changed(nameof(CanConnect)); }
     }
 
     public string? Status
     {
         get => _status;
-        private set => this.RaiseAndSetIfChanged(ref _status, value);
+        private set => Set(ref _status, value);
     }
 
     public string? Error
@@ -70,8 +69,8 @@ public class ConnectViewModel : ViewModelBase
         get => _error;
         private set
         {
-            this.RaiseAndSetIfChanged(ref _error, value);
-            this.RaisePropertyChanged(nameof(HasError));
+            Set(ref _error, value);
+            Changed(nameof(HasError));
         }
     }
 
@@ -82,19 +81,20 @@ public class ConnectViewModel : ViewModelBase
         get => _isBusy;
         private set
         {
-            this.RaiseAndSetIfChanged(ref _isBusy, value);
-            this.RaisePropertyChanged(nameof(CancelButtonText));
+            Set(ref _isBusy, value);
+            Changed(nameof(CancelButtonText));
+            Changed(nameof(CanConnect));
         }
     }
 
     public string CancelButtonText => IsBusy ? "Отменить ожидание" : "Назад";
 
-    public ReactiveCommand<RxVoid, RxVoid> ConnectCommand { get; }
-    public ReactiveCommand<RxVoid, RxVoid> CancelCommand { get; }
+    public bool CanConnect => !IsBusy && (IsHost || !string.IsNullOrWhiteSpace(Address))
+        && TryParsePort(Port, out _);
 
-    private async Task ConnectAsync()
+    public async Task ConnectAsync()
     {
-        if (!TryParsePort(Port, out var port))
+        if (!CanConnect || !TryParsePort(Port, out var port))
             return;
         var waiting = _waiting = new CancellationTokenSource();
         IsBusy = true;
@@ -106,7 +106,7 @@ public class ConnectViewModel : ViewModelBase
             session = IsHost
                 ? await NetworkGameSession.HostAsync(port, PlayerName,
                     new CoreRound(MainViewModel.RoundDuration),
-                    endpoint => Status = $"Ожидаем второго игрока на порту {endpoint.Port}…",
+                    endpoint => Status = $"Ждём соперника на порту {endpoint.Port}…",
                     waiting.Token)
                 : await NetworkGameSession.JoinAsync(Address.Trim(), port, PlayerName, waiting.Token);
         }
@@ -119,7 +119,7 @@ public class ConnectViewModel : ViewModelBase
         {
             Status = null;
             Error = error is OperationCanceledException
-                ? "Ведущий не ответил за 10 секунд. Проверьте адрес и порт."
+                ? "Нет ответа за 10 секунд. Проверьте адрес и порт. Сеть может блокировать связь между устройствами."
                 : NetworkSession.DescribeError(error);
         }
         finally
@@ -140,7 +140,7 @@ public class ConnectViewModel : ViewModelBase
         _main.OpenLobby(session);
     }
 
-    private void Cancel()
+    public void Cancel()
     {
         if (_waiting != null)
             _waiting.Cancel();

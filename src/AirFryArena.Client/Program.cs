@@ -1,5 +1,4 @@
 using Avalonia;
-using ReactiveUI.Avalonia;
 
 namespace AirFryArena.Client;
 
@@ -21,6 +20,6 @@ sealed class Program
         => AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .With(new AvaloniaNativePlatformOptions { RenderingMode = [AvaloniaNativeRenderingMode.OpenGl, AvaloniaNativeRenderingMode.Software] })
-            .LogToTrace()
-            .UseReactiveUI(_ => { });
+            .WithInterFont()
+            .LogToTrace();
 }

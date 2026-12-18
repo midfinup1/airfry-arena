@@ -7,8 +7,8 @@
         mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="700"
         x:Class="AirFryArena.Client.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Width="1100" Height="720"
-        MinWidth="820" MinHeight="560"
+        Width="1160" Height="742"
+        MinWidth="860" MinHeight="570"
         WindowStartupLocation="CenterScreen"
         Title="AirFry Arena — Кулинарная битва">
 
@@ -31,6 +31,12 @@
         </DataTemplate>
     </Window.DataTemplates>
 
-    <ContentControl Content="{Binding CurrentScreen}" />
+    <Grid>
+        <Grid IsVisible="{Binding !InGame}" ColumnDefinitions="47*,53*" Margin="32,10">
+            <Image Grid.Column="1" Source="/Assets/Hero.png" Stretch="Uniform"
+                   MaxWidth="720" MaxHeight="720" IsHitTestVisible="False" />
+        </Grid>
+        <ContentControl Content="{Binding CurrentScreen}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+    </Grid>
 
 </Window>

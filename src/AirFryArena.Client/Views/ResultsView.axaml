@@ -1,23 +1,28 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:AirFryArena.Client.ViewModels"
-             x:Class="AirFryArena.Client.Views.ResultsView"
-             x:DataType="vm:ResultsViewModel">
-
-    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" Width="420">
-        <TextBlock Text="{Binding Title}" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center" />
-        <Grid ColumnDefinitions="*,*" HorizontalAlignment="Stretch">
-            <StackPanel HorizontalAlignment="Center">
-                <TextBlock Text="{Binding PlayerName}" HorizontalAlignment="Center" Opacity="0.7" />
-                <TextBlock Text="{Binding Score}" FontSize="40" FontWeight="Bold" HorizontalAlignment="Center" />
-            </StackPanel>
-            <StackPanel Grid.Column="1" HorizontalAlignment="Center" IsVisible="{Binding IsNetwork}">
-                <TextBlock Text="{Binding OpponentName}" HorizontalAlignment="Center" Opacity="0.7" />
-                <TextBlock Text="{Binding OpponentScore}" FontSize="40" HorizontalAlignment="Center" />
-            </StackPanel>
-        </Grid>
-        <Button Content="В главное меню" Command="{Binding MenuCommand}"
-                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-    </StackPanel>
-
+             x:Class="AirFryArena.Client.Views.ResultsView" x:DataType="vm:ResultsViewModel">
+    <Grid ColumnDefinitions="47*,53*" Margin="32,0">
+        <StackPanel VerticalAlignment="Center" MaxWidth="422" Margin="14" Spacing="18">
+            <TextBlock Classes="label good" Text="ИТОГИ РАУНДА"/>
+            <TextBlock Text="{Binding Title}" Classes="h1"/>
+            <Border Classes="panel">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="ВАШИ ОЧКИ" Classes="label"/>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <TextBlock Text="{Binding PlayerName}" Classes="h2 name"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Score}" FontSize="44" Classes="good" FontWeight="Black"/>
+                    </Grid>
+                    <Border IsVisible="{Binding IsNetwork}" Height="1" Background="{StaticResource Line}"/>
+                    <TextBlock Text="ОЧКИ СОПЕРНИКА" Classes="label" IsVisible="{Binding IsNetwork}"/>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding IsNetwork}">
+                        <TextBlock Text="{Binding OpponentName}" Classes="h2 name"/>
+                        <TextBlock Grid.Column="1" Text="{Binding OpponentScore}" FontSize="36" FontWeight="Bold"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <Button IsVisible="{Binding !IsNetwork}" Classes="big primary" Content="Ещё тренировка" Command="{Binding Again}"/>
+            <Button Classes="big" Classes.primary="{Binding IsNetwork}" Content="В главное меню" Command="{Binding Menu}"/>
+        </StackPanel>
+    </Grid>
 </UserControl>

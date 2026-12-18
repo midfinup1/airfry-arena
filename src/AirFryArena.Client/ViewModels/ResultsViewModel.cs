@@ -1,11 +1,11 @@
 using AirFryArena.Network.Protocol;
-using ReactiveUI;
-using ReactiveUI.Primitives;
 
 namespace AirFryArena.Client.ViewModels;
 
 public class ResultsViewModel : ViewModelBase
 {
+    private readonly MainViewModel _main;
+
     public ResultsViewModel(MainViewModel main, string playerName, string opponentName, Guid playerId,
         Guid opponentId, bool isNetwork, MatchFinished result)
     {
@@ -18,7 +18,7 @@ public class ResultsViewModel : ViewModelBase
             : result.IsDraw ? "Ничья"
             : result.WinnerPlayerId == playerId ? "Победа!"
             : "Поражение";
-        MenuCommand = ReactiveCommand.Create(() => main.ShowMenu());
+        _main = main;
     }
 
     public string Title { get; }
@@ -28,5 +28,6 @@ public class ResultsViewModel : ViewModelBase
     public int Score { get; }
     public int OpponentScore { get; }
 
-    public ReactiveCommand<RxVoid, RxVoid> MenuCommand { get; }
+    public void Menu() => _main.ShowMenu();
+    public void Again() => _main.StartPractice();
 }

@@ -174,7 +174,7 @@ public sealed class SceneRenderer : IDisposable
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, framebuffer);
         GL.Viewport(0, 0, width, height);
         GL.Enable(EnableCap.DepthTest);
-        GL.ClearColor(.078f, .125f, .165f, 1);
+        GL.ClearColor(27f / 255, 25f / 255, 50f / 255, 1);
         GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
         GL.UseProgram(_program);
         for (int i = 0; i < 3; i++) GL.EnableVertexAttribArray(i);
