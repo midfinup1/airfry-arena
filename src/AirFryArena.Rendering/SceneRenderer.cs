@@ -24,6 +24,7 @@ public sealed class SceneRenderer : IDisposable
     private Mesh _ring;
     private Mesh _body;
     private Mesh _basket;
+    private readonly Mesh[] _digits = new Mesh[10];
     private const float BasketTravel = 1.89f;
     private readonly Dictionary<Guid, float> _turns = [];
     private float _travel;
@@ -138,6 +139,8 @@ public sealed class SceneRenderer : IDisposable
         var model = AirFryerModel.Load();
         _body = Upload(model.Body);
         _basket = Upload(model.Basket);
+        for (int i = 0; i < _digits.Length; i++)
+            _digits[i] = Upload(AirFryerModel.Digit(i));
         foreach (FoodKind kind in Enum.GetValues<FoodKind>())
             _food.Add(kind, Upload(Ingredients.Create(kind)));
         _bone = Upload(Ingredients.Bone());
@@ -168,7 +171,8 @@ public sealed class SceneRenderer : IDisposable
         return new Mesh(buffer, vertices.Length / 9);
     }
 
-    public void Render(int framebuffer, int width, int height, bool open, Portion?[] slots, int? selected, int? hover)
+    public void Render(int framebuffer, int width, int height, bool open, int temperature,
+        Portion?[] slots, int? selected, int? hover)
     {
         if (_vao != 0) OpenTK.Graphics.OpenGL4.GL.BindVertexArray(_vao);
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, framebuffer);
@@ -186,6 +190,7 @@ public sealed class SceneRenderer : IDisposable
         float slide = BasketTravel * eased;
         UpdateCamera((float)width / height, eased);
         Draw(_body, Matrix4x4.Identity, Vector3.One);
+        DrawTemperature(temperature);
         float Occupied(int index) => slots[index].HasValue ? 1f : 0f;
         GL.Uniform3(_backRow, Occupied(0), Occupied(1), Occupied(2));
         GL.Uniform3(_frontRow, Occupied(3), Occupied(4), Occupied(5));
@@ -196,6 +201,13 @@ public sealed class SceneRenderer : IDisposable
         GL.UseProgram(0);
         GL.Disable(EnableCap.DepthTest);
         if (_vao != 0) OpenTK.Graphics.OpenGL4.GL.BindVertexArray(0);
+    }
+
+    private void DrawTemperature(int temperature)
+    {
+        // Выравниваем число по правому краю, рядом со знаком °C.
+        for (float x = .09f; temperature > 0; temperature /= 10, x -= .245f)
+            Draw(_digits[temperature % 10], Matrix4x4.CreateTranslation(x, 2.79f, 1.38f), new(1.3f));
     }
 
     private void UpdateCamera(float aspect, float eased)

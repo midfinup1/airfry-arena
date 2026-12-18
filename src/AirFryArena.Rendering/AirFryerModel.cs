@@ -50,6 +50,46 @@ internal static class AirFryerModel
             return data;
         }
 
-        return (ReadMesh("AirFryerBody"), ReadMesh("SlidingBasket"));
+        var body = ReadMesh("AirFryerBody");
+        // В GLB цифры «180» сделаны из треугольников. Убираем их с дисплея,
+        // оставляя знак градуса и C. Текущую температуру рисуем отдельно.
+        const int triangle = 3 * 9;
+        int end = 0;
+        for (int i = 0; i < body.Length; i += triangle)
+        {
+            if (body[i] is > -.5f and < .21f && body[i + 1] > 2.6f && body[i + 2] > 1.37f)
+                continue;
+            if (end != i) Array.Copy(body, i, body, end, triangle);
+            end += triangle;
+        }
+        Array.Resize(ref body, end);
+        return (body, ReadMesh("SlidingBasket"));
+    }
+
+    // Семь сегментов расположены сверху вниз, слева направо.
+    // Координаты заданы относительно центра цифры в плоскости дисплея.
+    public static float[] Digit(int number)
+    {
+        string[] digits = ["abcefg", "cf", "acdeg", "acdfg", "bcdf",
+            "abdfg", "abdefg", "acf", "abcdefg", "abcdfg"];
+        var vertices = new List<float>();
+        void Point(float x, float y) =>
+            vertices.AddRange([x, y, 0, 0, 0, 1, 1, .61f, .29f]);
+        void Segment(char id, float x, float y, bool vertical)
+        {
+            if (!digits[number].Contains(id)) return;
+            float w = vertical ? .012f : .059f;
+            float h = vertical ? .059f : .012f;
+            Point(x-w, y-h); Point(x+w, y-h); Point(x+w, y+h);
+            Point(x-w, y-h); Point(x+w, y+h); Point(x-w, y+h);
+        }
+        Segment('a', 0, .145f, false);
+        Segment('b', -.0725f, .0725f, true);
+        Segment('c',  .0725f, .0725f, true);
+        Segment('d', 0, 0, false);
+        Segment('e', -.0725f, -.0725f, true);
+        Segment('f',  .0725f, -.0725f, true);
+        Segment('g', 0, -.145f, false);
+        return vertices.ToArray();
     }
 }

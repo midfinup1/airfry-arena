@@ -130,7 +130,8 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
         if (_scene == null || size.Width <= 0 || size.Height <= 0) return;
         var game = DataContext as GameViewModel;
         var selected = game?.SelectedIngredient?.Slot ?? game?.SelectedSlot;
-        _scene.Render(fb, size.Width, size.Height, Board?.BasketOpen == true, _slots, selected, _hover);
+        int temperature = (int)Math.Round(Board?.TargetTemperature ?? Core.Models.Basket.DefaultTemperature);
+        _scene.Render(fb, size.Width, size.Height, Board?.BasketOpen == true, temperature, _slots, selected, _hover);
         if (_scene.IsMoving) RequestNextFrameRendering();
         if (!Ready) Ready = true;
     }
