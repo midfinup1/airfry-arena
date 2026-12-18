@@ -7,6 +7,7 @@ namespace AirFryArena.Rendering;
 public sealed class SceneRenderer : IDisposable
 {
     private int _program;
+    private int _vao;
     private readonly List<int> _buffers = [];
     private readonly float[] _matrix = new float[16];
     private int _transform;
@@ -32,6 +33,7 @@ public sealed class SceneRenderer : IDisposable
 
     public void Initialize(bool es)
     {
+        if (!es) _vao = OpenTK.Graphics.OpenGL4.GL.GenVertexArray();
         string header = es ? "#version 100\nprecision highp float;\n" : "#version 150\n";
         string input = es ? "attribute" : "in";
         string output = es ? "varying" : "out";
@@ -168,6 +170,7 @@ public sealed class SceneRenderer : IDisposable
 
     public void Render(int framebuffer, int width, int height, bool open, Portion?[] slots, int? selected, int? hover)
     {
+        if (_vao != 0) OpenTK.Graphics.OpenGL4.GL.BindVertexArray(_vao);
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, framebuffer);
         GL.Viewport(0, 0, width, height);
         GL.Enable(EnableCap.DepthTest);
@@ -192,6 +195,7 @@ public sealed class SceneRenderer : IDisposable
         GL.BindBuffer(BufferTarget.ArrayBuffer, 0);
         GL.UseProgram(0);
         GL.Disable(EnableCap.DepthTest);
+        if (_vao != 0) OpenTK.Graphics.OpenGL4.GL.BindVertexArray(0);
     }
 
     private void UpdateCamera(float aspect, float eased)
@@ -290,6 +294,7 @@ public sealed class SceneRenderer : IDisposable
     {
         foreach (int buffer in _buffers) GL.DeleteBuffer(buffer);
         _buffers.Clear();
+        if (_vao != 0) OpenTK.Graphics.OpenGL4.GL.DeleteVertexArray(_vao);
         GL.DeleteProgram(_program);
         _program = 0;
     }
