@@ -47,9 +47,12 @@ public sealed class NetworkGameSession : IGameSession
             return NetworkInterface.GetAllNetworkInterfaces()
                 .Where(adapter => adapter.OperationalStatus == OperationalStatus.Up
                     && adapter.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                .OrderByDescending(adapter => adapter.NetworkInterfaceType == NetworkInterfaceType.Wireless80211)
+                .ThenByDescending(adapter => adapter.GetIPProperties().GatewayAddresses.Count > 0)
                 .SelectMany(adapter => adapter.GetIPProperties().UnicastAddresses)
                 .Select(info => info.Address)
                 .Where(address => address.AddressFamily == AddressFamily.InterNetwork)
+                .OrderBy(address => address.ToString().StartsWith("169.254.", StringComparison.Ordinal))
                 .Select(address => address.ToString())
                 .Distinct()
                 .ToList();

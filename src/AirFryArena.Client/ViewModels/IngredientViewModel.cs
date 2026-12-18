@@ -2,8 +2,8 @@ using AirFryArena.Client.Game;
 using AirFryArena.Network.Protocol;
 using AirFryArena.Simulation;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
-using ReactiveUI;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 
 namespace AirFryArena.Client.ViewModels;
 
@@ -16,7 +16,17 @@ public class IngredientViewModel(Guid id, IngredientKind kind) : ViewModelBase
     public Guid Id { get; } = id;
     public IngredientKind Kind { get; } = kind;
     public string Name => IngredientNames.Of(Kind);
-    public string ShortName => Name[..3];
+    private static readonly Dictionary<IngredientKind, Bitmap> Icons = Enum.GetValues<IngredientKind>()
+        .ToDictionary(k => k, k =>
+        {
+            using var stream = AssetLoader.Open(new Uri($"avares://AirFryArena/Assets/{k}.png"));
+            return new Bitmap(stream);
+        });
+    public Bitmap Icon => Icons[Kind];
+    public bool Ready => Doneness >= Core.Models.Product.ReadyThreshold;
+    public string CrustText => $"{Crust:P0}";
+    public string BurnText => $"{Burn:P0}";
+    public bool Danger => Burn >= Settings.OvercookedBurnThreshold;
 
     public int? Slot => _details?.Slot;
     public bool InBasket => Slot != null;
@@ -25,7 +35,8 @@ public class IngredientViewModel(Guid id, IngredientKind kind) : ViewModelBase
     public double Burn => _details?.Burn ?? 0;
     public bool Flipped => _details?.Flipped ?? false;
 
-    private static readonly ProductCookingCalculator Cooking = new(SimulationSettings.CreateDefault());
+    private static readonly SimulationSettings Settings = SimulationSettings.CreateDefault();
+    private static readonly ProductCookingCalculator Cooking = new(Settings);
 
     public string DonenessText => $"{Math.Floor(Doneness * 100):0}%";
 
@@ -38,13 +49,10 @@ public class IngredientViewModel(Guid id, IngredientKind kind) : ViewModelBase
         _ => "Сырое"
     };
 
-    // Цвет меняется от сырого к готовому и к подгоревшему.
-    public IBrush Brush => new ImmutableSolidColorBrush(ColorFor(Kind, Doneness, Burn));
-
     public bool IsSelected
     {
         get => _isSelected;
-        set => this.RaiseAndSetIfChanged(ref _isSelected, value);
+        set => Set(ref _isSelected, value);
     }
 
     public void Update(IngredientDetails details)
@@ -52,9 +60,10 @@ public class IngredientViewModel(Guid id, IngredientKind kind) : ViewModelBase
         if (details == _details)
             return;
         _details = details;
-        this.RaisePropertyChanged(string.Empty);
+        Changed(string.Empty);
     }
 
+    // Цвет меняется от сырого к готовому и к подгоревшему.
     public static Color ColorFor(IngredientKind kind, double doneness, double burn)
     {
         var (raw, cooked) = kind switch

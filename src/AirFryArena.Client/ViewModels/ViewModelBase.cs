@@ -1,37 +1,32 @@
-using ReactiveUI;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 
 namespace AirFryArena.Client.ViewModels;
 
-// Экран хранит свои подписки и освобождает их, когда навигация уходит с него.
-public abstract class ViewModelBase : ReactiveObject, IDisposable
+public abstract class ViewModelBase : INotifyPropertyChanged, IDisposable
 {
-    private readonly List<IDisposable> _subscriptions = [];
-    private bool _disposed;
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public bool IsDisposed { get; private set; }
 
-    protected T Track<T>(T subscription) where T : IDisposable
+    protected bool Set<T>(ref T field, T value, [CallerMemberName] string property = "")
     {
-        if (_disposed)
-            subscription.Dispose();
-        else
-            _subscriptions.Add(subscription);
-        return subscription;
+        if (EqualityComparer<T>.Default.Equals(field, value))
+            return false;
+        field = value;
+        Changed(property);
+        return true;
     }
 
-    public bool IsDisposed => _disposed;
+    protected void Changed(string property) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 
     public void Dispose()
     {
-        if (_disposed)
-            return;
-        _disposed = true;
+        if (IsDisposed) return;
+        IsDisposed = true;
         OnDisposing();
-        foreach (var subscription in _subscriptions)
-            subscription.Dispose();
-        _subscriptions.Clear();
         GC.SuppressFinalize(this);
     }
 
-    protected virtual void OnDisposing()
-    {
-    }
+    protected virtual void OnDisposing() { }
 }

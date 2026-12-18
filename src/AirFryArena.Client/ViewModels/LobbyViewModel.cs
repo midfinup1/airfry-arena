@@ -1,8 +1,5 @@
 using AirFryArena.Client.Services;
 using AirFryArena.Network.Protocol;
-using ReactiveUI;
-using ReactiveUI.Primitives;
-using ReactiveUI.Primitives.Signals;
 
 namespace AirFryArena.Client.ViewModels;
 
@@ -23,13 +20,7 @@ public class LobbyViewModel : ViewModelBase
         OpponentName = match.Session.OpponentName;
         _opponentReady = match.OpponentReady;
 
-        ToggleReadyCommand = ReactiveCommand.CreateFromTask(ToggleReadyAsync);
-        LeaveCommand = ReactiveCommand.Create(() => _main.ShowMenu("Вы покинули сессию."));
-
-        Track(Signal.FromEvent<ProtocolMessage>(
-                handler => _match.MessageReceived += handler,
-                handler => _match.MessageReceived -= handler)
-            .Subscribe(OnMessage));
+        _match.MessageReceived += OnMessage;
     }
 
     public string PlayerName { get; }
@@ -40,10 +31,10 @@ public class LobbyViewModel : ViewModelBase
         get => _isReady;
         private set
         {
-            this.RaiseAndSetIfChanged(ref _isReady, value);
-            this.RaisePropertyChanged(nameof(ReadyButtonText));
-            this.RaisePropertyChanged(nameof(LocalReadyText));
-            this.RaisePropertyChanged(nameof(Status));
+            Set(ref _isReady, value);
+            Changed(nameof(ReadyButtonText));
+            Changed(nameof(LocalReadyText));
+            Changed(nameof(Status));
         }
     }
 
@@ -52,9 +43,9 @@ public class LobbyViewModel : ViewModelBase
         get => _opponentReady;
         private set
         {
-            this.RaiseAndSetIfChanged(ref _opponentReady, value);
-            this.RaisePropertyChanged(nameof(OpponentReadyText));
-            this.RaisePropertyChanged(nameof(Status));
+            Set(ref _opponentReady, value);
+            Changed(nameof(OpponentReadyText));
+            Changed(nameof(Status));
         }
     }
 
@@ -63,8 +54,8 @@ public class LobbyViewModel : ViewModelBase
         get => _error;
         private set
         {
-            this.RaiseAndSetIfChanged(ref _error, value);
-            this.RaisePropertyChanged(nameof(HasError));
+            Set(ref _error, value);
+            Changed(nameof(HasError));
         }
     }
 
@@ -79,13 +70,14 @@ public class LobbyViewModel : ViewModelBase
         (true, true) => "Оба игрока готовы. Начинаем…",
         (true, false) => "Ждём готовности соперника.",
         (false, true) => "Соперник готов. Подтвердите готовность.",
-        _ => "Подтвердите готовность, когда будете готовы начать."
+        _ => "Раунд начнётся, когда оба игрока будут готовы."
     };
 
-    public ReactiveCommand<RxVoid, RxVoid> ToggleReadyCommand { get; }
-    public ReactiveCommand<RxVoid, RxVoid> LeaveCommand { get; }
+    public void Leave() => _main.ShowMenu("Вы покинули сессию.");
 
-    private async Task ToggleReadyAsync()
+    protected override void OnDisposing() => _match.MessageReceived -= OnMessage;
+
+    public async Task ToggleReadyAsync()
     {
         var ready = !IsReady;
         try

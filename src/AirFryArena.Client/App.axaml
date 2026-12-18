@@ -1,8 +1,163 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="AirFryArena.Client.App"
-             RequestedThemeVariant="Default">
+             x:Class="AirFryArena.Client.App" RequestedThemeVariant="Dark">
+    <Application.Resources>
+        <SolidColorBrush x:Key="Ink">#F8F8FF</SolidColorBrush>
+        <SolidColorBrush x:Key="Dim">#B9B8D5</SolidColorBrush>
+        <SolidColorBrush x:Key="Mint">#67F7CE</SolidColorBrush>
+        <SolidColorBrush x:Key="Panel">#211F3B</SolidColorBrush>
+        <SolidColorBrush x:Key="Raised">#302E51</SolidColorBrush>
+        <SolidColorBrush x:Key="Line">#454266</SolidColorBrush>
+        <SolidColorBrush x:Key="Peach">#FFA98C</SolidColorBrush>
+        <SolidColorBrush x:Key="Accent">#B59AFF</SolidColorBrush>
+        <RadialGradientBrush x:Key="Sky" Center="78%,35%" GradientOrigin="78%,35%" RadiusX="74%" RadiusY="90%">
+            <GradientStop Offset="0" Color="#342260" />
+            <GradientStop Offset="0.62" Color="#1C1837" />
+            <GradientStop Offset="1" Color="#121125" />
+        </RadialGradientBrush>
+    </Application.Resources>
     <Application.Styles>
         <Fluent2Theme />
+        <Style Selector="Window">
+            <Setter Property="Background" Value="{StaticResource Sky}" />
+            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+            <Setter Property="FontSize" Value="15" />
+        </Style>
+        <Style Selector="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.h1">
+            <Setter Property="FontSize" Value="34" />
+            <Setter Property="FontWeight" Value="ExtraBold" />
+            <Setter Property="LetterSpacing" Value="-1" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock.h2">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="LetterSpacing" Value="1.4" />
+            <Setter Property="Foreground" Value="{StaticResource Dim}" />
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Foreground" Value="{StaticResource Dim}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock.note">
+            <Setter Property="Foreground" Value="{StaticResource Mint}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style Selector="TextBlock.good">
+            <Setter Property="Foreground" Value="{StaticResource Mint}" />
+        </Style>
+        <Style Selector="TextBlock.warning">
+            <Setter Property="Foreground" Value="{StaticResource Peach}" />
+        </Style>
+        <Style Selector="TextBlock.name">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="MaxLines" Value="1" />
+        </Style>
+        <Style Selector="Border.panel">
+            <Setter Property="Background" Value="{StaticResource Panel}" />
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="BorderBrush" Value="#1BDFD9FF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="18" />
+        </Style>
+        <Style Selector="Button">
+            <Setter Property="Background" Value="{StaticResource Raised}" />
+            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel>
+                        <ContentPresenter Name="ButtonFace"
+                            Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}"
+                            CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        <Border Name="Highlight" CornerRadius="{TemplateBinding CornerRadius}" IsHitTestVisible="False" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button:pointerover /template/ Border#Highlight">
+            <Setter Property="Background" Value="#19FFFFFF" />
+        </Style>
+        <Style Selector="Button:pressed /template/ Border#Highlight">
+            <Setter Property="Background" Value="#33000013" />
+        </Style>
+        <Style Selector="Button:focus-visible /template/ Border#Highlight">
+            <Setter Property="BorderBrush" Value="White" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Button:disabled /template/ ContentPresenter#ButtonFace">
+            <Setter Property="Background" Value="#363454" />
+            <Setter Property="Foreground" Value="#CCCAE0" />
+            <Setter Property="BorderBrush" Value="#474465" />
+        </Style>
+        <Style Selector="Button:disabled">
+            <Setter Property="Opacity" Value="0.72" />
+            <Setter Property="Cursor" Value="Arrow" />
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="{StaticResource Mint}" />
+            <Setter Property="Foreground" Value="#102734" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style Selector="Button.purple">
+            <Setter Property="Background" Value="#724AE6" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.big">
+            <Setter Property="Height" Value="54" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Padding" Value="18,8" />
+            <Setter Property="CornerRadius" Value="14" />
+        </Style>
+        <Style Selector="Button.quiet">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{StaticResource Dim}" />
+        </Style>
+        <Style Selector="Button.small">
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Padding" Value="9,4" />
+            <Setter Property="CornerRadius" Value="9" />
+        </Style>
+        <Style Selector="Button.selected">
+            <Setter Property="BorderBrush" Value="#C0A2FF" />
+            <Setter Property="Background" Value="#473771" />
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="Background" Value="#272441" />
+            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+            <Setter Property="MinHeight" Value="48" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
     </Application.Styles>
 </Application>

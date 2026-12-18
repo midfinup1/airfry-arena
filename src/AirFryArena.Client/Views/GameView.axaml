@@ -1,197 +1,230 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:AirFryArena.Client.ViewModels"
+             xmlns:views="using:AirFryArena.Client.Views"
              xmlns:net="using:AirFryArena.Network.Protocol"
-             x:Class="AirFryArena.Client.Views.GameView"
-             x:DataType="vm:GameViewModel">
-
+             x:Class="AirFryArena.Client.Views.GameView" x:DataType="vm:GameViewModel">
     <UserControl.Styles>
-        <Style Selector="Button.slot">
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="VerticalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="VerticalContentAlignment" Value="Stretch" />
-            <Setter Property="Margin" Value="6" />
-            <Setter Property="Padding" Value="6" />
-            <Setter Property="Background" Value="#22FFFFFF" />
-            <Setter Property="BorderThickness" Value="2" />
-            <Setter Property="BorderBrush" Value="#33FFFFFF" />
+        <Style Selector="Button.cell">
+            <Setter Property="Margin" Value="3"/>
+            <Setter Property="Padding" Value="3"/>
+            <Setter Property="Background" Value="#2A2848"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="#383559"/>
         </Style>
-        <Style Selector="Button.slot.selected">
-            <Setter Property="BorderBrush" Value="#FFE0A030" />
+        <Style Selector="Button.cell.selected">
+            <Setter Property="Background" Value="#473771"/>
+            <Setter Property="BorderBrush" Value="#C0A2FF"/>
         </Style>
-        <Style Selector="Border.food">
-            <Setter Property="CornerRadius" Value="40" />
-            <Setter Property="BorderThickness" Value="3" />
-            <Setter Property="BorderBrush" Value="Transparent" />
+        <Style Selector="Button.food">
+            <Setter Property="Margin" Value="3,0"/>
+            <Setter Property="Padding" Value="2,6"/>
+            <Setter Property="FontSize" Value="13"/>
         </Style>
-        <Style Selector="Border.food.selected">
-            <Setter Property="BorderBrush" Value="#FFFFD24A" />
+        <Style Selector="ProgressBar">
+            <Setter Property="Height" Value="6"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="3" ClipToBounds="True">
+                        <Panel Name="PART_Track">
+                            <Border Name="PART_Indicator" Background="{TemplateBinding Foreground}"
+                                    HorizontalAlignment="Left" CornerRadius="3" />
+                        </Panel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Maximum" Value="1"/>
+            <Setter Property="Foreground" Value="{StaticResource Mint}"/>
+            <Setter Property="Background" Value="#413C62"/>
         </Style>
-        <Style Selector="Button.wide">
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-        </Style>
-        <Style Selector="TextBlock.caption">
-            <Setter Property="Opacity" Value="0.7" />
+        <Style Selector="TextBlock.number">
+            <Setter Property="FontSize" Value="24"/>
+            <Setter Property="FontWeight" Value="Bold"/>
         </Style>
     </UserControl.Styles>
-
-    <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="*,320" Margin="16">
-
-        <!-- Верхняя панель: время, заказ и счёт. -->
-        <Border Grid.ColumnSpan="2" Padding="12" CornerRadius="8"
-                Background="{DynamicResource SystemControlBackgroundBaseLowBrush}">
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="24">
-                <StackPanel>
-                    <TextBlock Classes="caption" Text="Время" />
-                    <TextBlock Text="{Binding RemainingText}" FontSize="28" FontWeight="Bold" />
+    <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="*,345" Margin="18,14" RowSpacing="12" ColumnSpacing="14">
+        <Border Grid.ColumnSpan="2" Classes="panel" Padding="16,10">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="16">
+                <Image Width="35" Height="36" Source="/Assets/Flame.png"/>
+                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                    <TextBlock Classes="label good" Text="{Binding OrderNumber, StringFormat='ЗАКАЗ № {0}'}"/>
+                    <TextBlock Text="{Binding Order}" FontSize="20" FontWeight="Bold" TextWrapping="Wrap"/>
                 </StackPanel>
-                <StackPanel Grid.Column="1">
-                    <TextBlock Classes="caption" Text="{Binding OrderNumber, StringFormat='Заказ №{0}'}" />
-                    <TextBlock Text="{Binding Order}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <Border Grid.Column="2" Background="#17152E" Padding="12,7" CornerRadius="12" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Width="19" Height="19" Foreground="{StaticResource Accent}" Data="M10 0A10 10 0 1 1 9.99 0 M10 2A8 8 0 1 0 10.01 2 M9 4H11V10L15 12L14 14L9 11Z"/>
+                        <TextBlock Text="{Binding RemainingText}" Classes="number" Classes.warning="{Binding FinalSeconds}" MinWidth="60" TextAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+                <StackPanel Grid.Column="3" MinWidth="66" MaxWidth="125" VerticalAlignment="Center">
+                    <TextBlock Classes="muted name" Text="{Binding PlayerName}" ToolTip.Tip="{Binding PlayerName}"/>
+                    <TextBlock Text="{Binding Score}" Classes="number good"/>
                 </StackPanel>
-                <StackPanel Grid.Column="2" HorizontalAlignment="Right">
-                    <TextBlock Classes="caption" Text="{Binding PlayerName}" />
-                    <TextBlock Text="{Binding Score}" FontSize="28" FontWeight="Bold" />
+                <StackPanel Grid.Column="4" IsVisible="{Binding IsNetwork}" MinWidth="66" MaxWidth="125" VerticalAlignment="Center">
+                    <TextBlock Classes="muted name" Text="{Binding OpponentName}" ToolTip.Tip="{Binding OpponentName}"/>
+                    <TextBlock Text="{Binding OpponentScore}" Classes="number" Foreground="{StaticResource Accent}"/>
                 </StackPanel>
-                <StackPanel Grid.Column="3" IsVisible="{Binding IsNetwork}">
-                    <TextBlock Classes="caption" Text="{Binding OpponentName}" />
-                    <TextBlock Text="{Binding OpponentScore}" FontSize="28" Opacity="0.8" />
-                </StackPanel>
-                <Button Grid.Column="4" Content="Выйти" VerticalAlignment="Center"
-                        Command="{Binding ExitCommand}" />
+                <Button Grid.Column="5" Content="Выйти" Classes="small" Command="{Binding Exit}" VerticalAlignment="Center"/>
             </Grid>
         </Border>
-
-        <!-- Область сцены. Пока трёхмерная графика (участник 3) не подключена,
-             корзина показана схемой; выбор передаётся в те же методы ViewModel. -->
-        <Border Grid.Row="1" Margin="0,12,12,0" CornerRadius="8" Padding="12"
-                BorderThickness="1" BorderBrush="#55888888" Background="#14202A">
-            <Grid RowDefinitions="Auto,*,Auto,Auto">
-                <TextBlock Text="{Binding BasketText}" Foreground="#CCFFFFFF" FontSize="15" />
-                <ItemsControl Grid.Row="1" ItemsSource="{Binding Slots}" Margin="0,8">
+        <Border Grid.Row="1" Classes="panel" Background="#1B1932" Padding="14,12">
+            <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="6">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                    <Ellipse Width="9" Height="9" Fill="{StaticResource Mint}" IsVisible="{Binding BasketOpen}"/>
+                    <Ellipse Width="9" Height="9" Fill="#FFAD61" IsVisible="{Binding !BasketOpen}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding BasketText}" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="2" Text="{Binding AirTemperature, StringFormat='Воздух   {0:0} °C'}" Classes="muted"/>
+                </Grid>
+                <views:AirFryerSceneControl Grid.Row="1" x:Name="Scene" Board="{Binding Board}"/>
+                <ItemsControl Grid.Row="1" ItemsSource="{Binding Slots}" IsVisible="{Binding !#Scene.Ready}">
                     <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <UniformGrid Columns="3" Rows="2" />
-                        </ItemsPanelTemplate>
+                        <ItemsPanelTemplate><UniformGrid Columns="3" Rows="2"/></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:SlotViewModel">
-                            <Button Classes="slot" Classes.selected="{Binding IsSelected}"
-                                    Command="{Binding $parent[ItemsControl].((vm:GameViewModel)DataContext).SlotClickCommand}"
-                                    CommandParameter="{Binding}">
+                            <Button Classes="cell" Classes.selected="{Binding IsSelected}"
+                                    Command="{Binding $parent[ItemsControl].((vm:GameViewModel)DataContext).SelectSlot}" CommandParameter="{Binding}">
                                 <Grid>
-                                    <TextBlock Text="{Binding Title}" Foreground="#77FFFFFF"
-                                               IsVisible="{Binding IsEmpty}"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    <Border Classes="food" Classes.selected="{Binding Ingredient.IsSelected, FallbackValue=False}"
-                                            IsVisible="{Binding !IsEmpty}"
-                                            Background="{Binding Ingredient.Brush, FallbackValue={x:Null}}"
-                                            Width="92" Height="92">
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Ingredient.Name, FallbackValue=''}" Foreground="Black"
-                                                       FontWeight="SemiBold" HorizontalAlignment="Center" />
-                                            <TextBlock Text="{Binding Ingredient.DonenessText, FallbackValue=''}" Foreground="Black"
-                                                       HorizontalAlignment="Center" />
-                                        </StackPanel>
+                                    <TextBlock Classes="muted" Text="{Binding Title}" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center"/>
+                                    <StackPanel IsVisible="{Binding !IsEmpty}" VerticalAlignment="Center">
+                                        <Image Source="{Binding Ingredient.Icon, FallbackValue={x:Null}}" Height="44"/>
+                                        <TextBlock Text="{Binding Ingredient.Name, FallbackValue=''}" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="label" Text="В КОРЗИНЕ"/>
+                    <TextBlock Grid.Column="1" Classes="label" Text="{Binding BasketCount}"/>
+                </Grid>
+                <ItemsControl Grid.Row="3" ItemsSource="{Binding Slots}" Margin="-3,0" Height="82">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="6" Rows="1"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SlotViewModel">
+                            <Button Classes="cell" Classes.selected="{Binding IsSelected}" ToolTip.Tip="{Binding Title}"
+                                    Command="{Binding $parent[ItemsControl].((vm:GameViewModel)DataContext).SelectSlot}" CommandParameter="{Binding}">
+                                <Grid>
+                                    <TextBlock Text="{Binding Number, StringFormat='0{0}'}" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" Foreground="#8F8BAD" FontWeight="SemiBold"/>
+                                    <StackPanel IsVisible="{Binding !IsEmpty}" Spacing="3">
+                                        <Image Height="32" Source="{Binding Ingredient.Icon, FallbackValue={x:Null}}"/>
+                                        <TextBlock Text="{Binding Ingredient.DonenessText, FallbackValue=''}" FontSize="13" FontWeight="Bold"
+                                                   Classes.good="{Binding Ingredient.Ready, FallbackValue=False}" Classes.warning="{Binding Ingredient.Danger, FallbackValue=False}" HorizontalAlignment="Center"/>
+                                        <Border Width="46" HorizontalAlignment="Center" ClipToBounds="True">
+                                            <ProgressBar Value="{Binding Ingredient.Doneness, FallbackValue=0}" MinWidth="0" Width="46"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <Border IsVisible="{Binding Ingredient.Danger, FallbackValue=False}" Background="#FF906F"
+                                            CornerRadius="8" Width="16" Height="16" VerticalAlignment="Top" HorizontalAlignment="Right">
+                                        <TextBlock Text="!" Foreground="#27102A" FontWeight="Bold" HorizontalAlignment="Center"/>
                                     </Border>
                                 </Grid>
                             </Button>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-
-                <TextBlock Grid.Row="2" Text="Тарелка" Foreground="#CCFFFFFF" FontSize="15" />
-                <Border Grid.Row="3" MinHeight="84" Margin="0,6,0,0" CornerRadius="42"
-                        Background="#22FFFFFF" Padding="8">
-                    <ItemsControl ItemsSource="{Binding Plate}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:IngredientViewModel">
-                                <Button Padding="0" Background="Transparent" BorderThickness="0"
-                                        Command="{Binding $parent[ItemsControl].((vm:GameViewModel)DataContext).PlateClickCommand}"
-                                        CommandParameter="{Binding}">
-                                    <Border Classes="food" Classes.selected="{Binding IsSelected}"
-                                            Background="{Binding Brush}" Width="68" Height="68">
-                                        <TextBlock Text="{Binding ShortName}" Foreground="Black" FontWeight="SemiBold"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </Border>
             </Grid>
         </Border>
 
-        <!-- Правая панель управления. -->
-        <ScrollViewer Grid.Row="1" Grid.Column="1" Margin="0,12,0,0">
-            <StackPanel Spacing="8">
-                <TextBlock Text="Аэрогриль" FontWeight="Bold" FontSize="16" />
-                <Grid ColumnDefinitions="*,*">
-                    <StackPanel>
-                        <TextBlock Classes="caption" Text="Задано" />
-                        <TextBlock Text="{Binding TargetTemperature, StringFormat='{}{0:0} °C'}" FontSize="18" />
+        <Border Grid.Row="1" Grid.Column="1" Classes="panel" Padding="15,12">
+            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Center">
+                <StackPanel Width="313" Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="h2" Text="Температура"/>
+                        <TextBlock Grid.Column="1" Classes="number good" Text="{Binding TargetTemperature, StringFormat='{}{0:0} °C'}"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="34,*,34" ColumnSpacing="8" IsEnabled="{Binding HasState}">
+                        <Button Content="−" Classes="small" Command="{Binding Cooler}" AutomationProperties.Name="Уменьшить на 10 градусов"/>
+                        <Slider Grid.Column="1" Minimum="{Binding MinTemperature}" Maximum="{Binding MaxTemperature}"
+                                TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding TargetTemperature, Mode=TwoWay}" />
+                        <Button Grid.Column="2" Content="+" Classes="small" Command="{Binding Hotter}" AutomationProperties.Name="Увеличить на 10 градусов"/>
+                    </Grid>
+                    <Button Classes="primary" Height="44" Content="{Binding BasketButtonText}" IsEnabled="{Binding HasState}" Command="{Binding ToggleBasket}"/>
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,3,0,0">
+                        <TextBlock Classes="h2" Text="Добавить продукты"/>
+                        <TextBlock Grid.Column="1" Classes="muted" Text="{Binding SlotHint}"/>
+                    </Grid>
+                    <UniformGrid Columns="3" Margin="-3,0" IsEnabled="{Binding CanAdd}">
+                        <Button Classes="food" Command="{Binding Add}" CommandParameter="{x:Static net:IngredientKind.Potato}" AutomationProperties.Name="Картофель">
+                            <StackPanel Spacing="4"><Image Height="37" Source="/Assets/Potato.png"/><TextBlock Text="Картофель"/></StackPanel>
+                        </Button>
+                        <Button Classes="food" Command="{Binding Add}" CommandParameter="{x:Static net:IngredientKind.Chicken}" AutomationProperties.Name="Курица">
+                            <StackPanel Spacing="4"><Image Height="37" Source="/Assets/Chicken.png"/><TextBlock Text="Курица"/></StackPanel>
+                        </Button>
+                        <Button Classes="food" Command="{Binding Add}" CommandParameter="{x:Static net:IngredientKind.Broccoli}" AutomationProperties.Name="Брокколи">
+                            <StackPanel Spacing="4"><Image Height="37" Source="/Assets/Broccoli.png"/><TextBlock Text="Брокколи"/></StackPanel>
+                        </Button>
+                    </UniformGrid>
+                    <Border Background="{StaticResource Line}" Height="1" Margin="0,4"/>
+                    <StackPanel IsVisible="{Binding !HasSelection}" MinHeight="149" Spacing="10">
+                        <TextBlock Text="Выбор порции" Classes="h2"/>
+                        <TextBlock Classes="muted" Text="Выберите порцию в корзине или под аэрогрилем. Нажмите на свободное место, чтобы её переместить."/>
+                        <TextBlock Classes="note" Text="Для подачи нужно от 85% готовности."/>
                     </StackPanel>
-                    <StackPanel Grid.Column="1">
-                        <TextBlock Classes="caption" Text="Воздух" />
-                        <TextBlock Text="{Binding AirTemperature, StringFormat='{}{0:0} °C'}" FontSize="18" />
+                    <StackPanel IsVisible="{Binding HasSelection}" MinHeight="149" Spacing="9">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <TextBlock Classes="h2" Text="{Binding SelectedIngredient.Name, FallbackValue=''}"/>
+                            <TextBlock Grid.Column="1" Text="{Binding SelectedIngredient.StateText, FallbackValue=''}" Classes="muted"
+                                       Classes.good="{Binding SelectedIngredient.Ready, FallbackValue=False}" Classes.warning="{Binding SelectedIngredient.Danger, FallbackValue=False}"/>
+                            <Button Grid.Column="2" Width="24" Height="24" MinHeight="0" Padding="0" CornerRadius="7"
+                                    AutomationProperties.Name="Снять выбор" ToolTip.Tip="Снять выбор" Command="{Binding ClearSelection}">
+                                <PathIcon Width="10" Height="10" Data="M0 2L2 0L8 6L14 0L16 2L10 8L16 14L14 16L8 10L2 16L0 14L6 8Z"/>
+                            </Button>
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="10">
+                            <TextBlock Text="Готовность" Classes="muted"/>
+                            <ProgressBar Grid.Column="1" Value="{Binding SelectedIngredient.Doneness, FallbackValue=0}"/>
+                            <TextBlock Grid.Column="2" Text="{Binding SelectedIngredient.DonenessText, FallbackValue=''}" FontSize="13"/>
+                            <TextBlock Grid.Row="1" Text="Корочка" Classes="muted"/>
+                            <ProgressBar Grid.Row="1" Grid.Column="1" Foreground="#FFB54E" Value="{Binding SelectedIngredient.Crust, FallbackValue=0}"/>
+                            <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding SelectedIngredient.CrustText, FallbackValue=''}" FontSize="13"/>
+                            <TextBlock Grid.Row="2" Text="Подгорание" Classes="muted"/>
+                            <ProgressBar Grid.Row="2" Grid.Column="1" Foreground="#FF8464" Value="{Binding SelectedIngredient.Burn, FallbackValue=0}"/>
+                            <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding SelectedIngredient.BurnText, FallbackValue=''}" FontSize="13"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding SelectedInBasket}">
+                            <Button Padding="4" Content="Перевернуть" Command="{Binding Flip}" IsEnabled="{Binding CanHandle}"/>
+                            <Button Grid.Column="1" Classes="purple" Content="На тарелку" Command="{Binding Take}" IsEnabled="{Binding CanTake}"/>
+                        </Grid>
+                        <Button Content="Вернуть в корзину" Command="{Binding ReturnToBasket}" IsVisible="{Binding SelectedOnPlate}" IsEnabled="{Binding CanReturn}"/>
                     </StackPanel>
-                </Grid>
-                <Slider Minimum="{Binding MinTemperature}" Maximum="{Binding MaxTemperature}"
-                        TickFrequency="10" IsSnapToTickEnabled="True"
-                        IsEnabled="{Binding HasState}"
-                        Value="{Binding TargetTemperature}" />
-                <Button Classes="wide" Content="{Binding BasketButtonText}"
-                        Command="{Binding ToggleBasketCommand}" />
-
-                <TextBlock Text="Положить в корзину" FontWeight="Bold" FontSize="16" Margin="0,10,0,0" />
-                <UniformGrid Columns="3">
-                    <Button Classes="wide" Margin="2" Content="Курица"
-                            Command="{Binding AddCommand}" CommandParameter="{x:Static net:IngredientKind.Chicken}" />
-                    <Button Classes="wide" Margin="2" Content="Картофель"
-                            Command="{Binding AddCommand}" CommandParameter="{x:Static net:IngredientKind.Potato}" />
-                    <Button Classes="wide" Margin="2" Content="Брокколи"
-                            Command="{Binding AddCommand}" CommandParameter="{x:Static net:IngredientKind.Broccoli}" />
-                </UniformGrid>
-
-                <TextBlock Text="Выбранный продукт" FontWeight="Bold" FontSize="16" Margin="0,10,0,0" />
-                <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding !HasSelection}"
-                           Text="Нажмите на продукт в корзине или на тарелке. Чтобы переложить его, затем нажмите на свободное место." />
-                <StackPanel Spacing="4" IsVisible="{Binding HasSelection}">
-                    <TextBlock FontSize="16">
-                        <Run Text="{Binding SelectedIngredient.Name, FallbackValue=''}" FontWeight="SemiBold" />
-                        <Run Text=" — " />
-                        <Run Text="{Binding SelectedIngredient.StateText, FallbackValue=''}" />
-                    </TextBlock>
-                    <TextBlock Classes="caption" Text="Готовность" />
-                    <ProgressBar Maximum="1" Value="{Binding SelectedIngredient.Doneness, FallbackValue=0}" />
-                    <TextBlock Classes="caption" Text="Корочка" />
-                    <ProgressBar Maximum="1" Value="{Binding SelectedIngredient.Crust, FallbackValue=0}" />
-                    <TextBlock Classes="caption" Text="Подгорание" />
-                    <ProgressBar Maximum="1" Foreground="#C0392B" Value="{Binding SelectedIngredient.Burn, FallbackValue=0}" />
                 </StackPanel>
-                <Button Classes="wide" Margin="2" Content="Перевернуть" Command="{Binding FlipCommand}" />
-                <UniformGrid Columns="2">
-                    <Button Classes="wide" Margin="2" Content="Достать на тарелку" Command="{Binding TakeCommand}" />
-                    <Button Classes="wide" Margin="2" Content="Вернуть в корзину" Command="{Binding ReturnCommand}" />
-                </UniformGrid>
+            </Viewbox>
+        </Border>
 
-                <Button Classes="wide accent" Margin="0,12,0,0" Height="44" FontSize="16"
-                        VerticalContentAlignment="Center" Content="Подать заказ" Command="{Binding SubmitCommand}" />
-            </StackPanel>
-        </ScrollViewer>
-
-        <!-- Результат последней команды. -->
-        <Border Grid.Row="2" Grid.ColumnSpan="2" Margin="0,12,0,0" Padding="10" CornerRadius="6"
-                Background="#33E07A5F" IsVisible="{Binding StatusIsError}">
-            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+        <Border Grid.Row="2" Grid.ColumnSpan="2" Classes="panel" Padding="16,10" MinHeight="82">
+            <Grid ColumnDefinitions="*,Auto,188" ColumnSpacing="12">
+                <StackPanel VerticalAlignment="Center" Spacing="4">
+                    <TextBlock Classes="label" Text="{Binding PlateProgress, StringFormat='ТАРЕЛКА     /     ГОТОВО {0}'}"/>
+                    <TextBlock Text="{Binding Hint}" Classes="muted" Classes.good="{Binding CanServe}" IsVisible="{Binding !HasStatus}"/>
+                    <TextBlock Text="{Binding Status}" Classes="note" Classes.warning="{Binding StatusIsError}" IsVisible="{Binding HasStatus}"/>
+                </StackPanel>
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding Plate}" VerticalAlignment="Center">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:IngredientViewModel">
+                            <Button Classes="cell" Classes.selected="{Binding IsSelected}" ToolTip.Tip="{Binding Name}"
+                                    Command="{Binding $parent[ItemsControl].((vm:GameViewModel)DataContext).SelectPlate}" CommandParameter="{Binding}">
+                                <StackPanel Width="37">
+                                    <Image Source="{Binding Icon}" Height="28"/>
+                                    <TextBlock HorizontalAlignment="Center" FontSize="11" Classes.good="{Binding Ready}" Classes.warning="{Binding Danger}" Text="{Binding DonenessText}"/>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Grid.Column="2" Height="48" Classes.purple="{Binding !CanServe}" Classes.primary="{Binding CanServe}" VerticalAlignment="Center" FontSize="16"
+                        Content="Подать заказ" Command="{Binding Submit}" IsEnabled="{Binding CanSubmit}"/>
+            </Grid>
         </Border>
     </Grid>
-
 </UserControl>

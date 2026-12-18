@@ -1,33 +1,26 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:AirFryArena.Client.ViewModels"
-             x:Class="AirFryArena.Client.Views.LobbyView"
-             x:DataType="vm:LobbyViewModel">
-
-    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="420" Spacing="14">
-        <TextBlock Text="Соединение установлено" FontSize="28" FontWeight="Bold" />
-
-        <Border CornerRadius="8" Padding="14"
-                Background="{DynamicResource SystemControlBackgroundBaseLowBrush}">
-            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="8">
-                <TextBlock Text="{Binding PlayerName, StringFormat='{}{0} (вы)'}" FontSize="16" />
-                <TextBlock Grid.Column="1" Text="{Binding LocalReadyText}" FontWeight="SemiBold" />
-                <TextBlock Grid.Row="1" Text="{Binding OpponentName}" FontSize="16" />
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding OpponentReadyText}" FontWeight="SemiBold" />
-            </Grid>
-        </Border>
-
-        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
-
-        <Button Classes="accent" Content="{Binding ReadyButtonText}" Command="{Binding ToggleReadyCommand}"
-                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                VerticalContentAlignment="Center" Height="40" />
-        <Button Content="Покинуть сессию" Command="{Binding LeaveCommand}"
-                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-
-        <Border IsVisible="{Binding HasError}" Background="#33E07A5F" CornerRadius="6" Padding="10">
-            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
-        </Border>
-    </StackPanel>
-
+             x:Class="AirFryArena.Client.Views.LobbyView" x:DataType="vm:LobbyViewModel">
+    <Grid ColumnDefinitions="47*,53*" Margin="32,0">
+        <StackPanel VerticalAlignment="Center" MaxWidth="422" Margin="14" Spacing="18">
+            <TextBlock Classes="label good" Text="СОЕДИНЕНИЕ УСТАНОВЛЕНО"/>
+            <TextBlock Classes="h1" Text="Перед стартом"/>
+            <Border Classes="panel">
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,1,Auto,Auto" RowSpacing="8" ColumnSpacing="10">
+                    <TextBlock Classes="label" Text="ВЫ"/>
+                    <TextBlock Grid.Row="1" Classes="h2 name" Text="{Binding PlayerName}"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Classes="muted" Classes.good="{Binding IsReady}" Text="{Binding LocalReadyText}"/>
+                    <Border Background="{StaticResource Line}" Grid.Row="2" Grid.ColumnSpan="2"/>
+                    <TextBlock Grid.Row="3" Classes="label" Text="СОПЕРНИК"/>
+                    <TextBlock Grid.Row="4" Classes="h2 name" Text="{Binding OpponentName}"/>
+                    <TextBlock Grid.Row="4" Grid.Column="1" Classes="muted" Classes.good="{Binding OpponentReady}" Text="{Binding OpponentReadyText}"/>
+                </Grid>
+            </Border>
+            <TextBlock Classes="muted" Text="{Binding Status}" MinHeight="42"/>
+            <TextBlock Classes="note warning" IsVisible="{Binding HasError}" Text="{Binding Error}"/>
+            <Button Classes="big primary" Content="{Binding ReadyButtonText}" Command="{Binding ToggleReadyAsync}"/>
+            <Button Classes="quiet" Content="Выйти из комнаты" Command="{Binding Leave}"/>
+        </StackPanel>
+    </Grid>
 </UserControl>

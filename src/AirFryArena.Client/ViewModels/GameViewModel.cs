@@ -3,9 +3,6 @@ using AirFryArena.Client.Game;
 using AirFryArena.Client.Services;
 using AirFryArena.Network.Protocol;
 using Basket = AirFryArena.Core.Models.Basket;
-using ReactiveUI;
-using ReactiveUI.Primitives;
-using ReactiveUI.Primitives.Signals;
 
 namespace AirFryArena.Client.ViewModels;
 
@@ -16,7 +13,6 @@ public class GameViewModel : ViewModelBase
     private readonly MainViewModel _main;
     private readonly ActiveMatch _match;
     private readonly Dictionary<Guid, IngredientViewModel> _ingredients = [];
-    private readonly ObservableAsPropertyHelper<string> _remainingText;
     private BoardDetails? _board;
     private TimeSpan _remaining;
     private int _score;
@@ -31,8 +27,10 @@ public class GameViewModel : ViewModelBase
     private int? _selectedSlot;
     private string? _status;
     private bool _statusIsError;
-    private bool _selectedInBasket;
-    private bool _selectedOnPlate;
+    private string _hint = "";
+    private int _orderSize;
+    private int _readyOnPlate;
+    private bool _canServe;
 
     public GameViewModel(MainViewModel main, ActiveMatch match)
     {
@@ -42,52 +40,10 @@ public class GameViewModel : ViewModelBase
         OpponentName = match.Session.OpponentName;
         IsNetwork = match.Session.IsNetwork;
 
-        _remainingText = Track(this.WhenAnyValue(x => x.Remaining)
-            .Select(time => time.ToString(@"m\:ss"))
-            .ToProperty(this, x => x.RemainingText));
-
-        // Доступность команд зависит от состояния корзины, выбора и тарелки.
-        var selectedInBasket = this.WhenAnyValue(x => x.SelectedInBasket, x => x.BasketOpen,
-            (inBasket, open) => open && inBasket);
-        var selectedOnPlate = this.WhenAnyValue(x => x.SelectedOnPlate, x => x.BasketOpen, x => x.FreeSlots,
-            (onPlate, open, free) => open && onPlate && free > 0);
-        var canAdd = this.WhenAnyValue(x => x.BasketOpen, x => x.FreeSlots, (open, free) => open && free > 0);
-        var canSubmit = this.WhenAnyValue(x => x.PlateCount, x => x.HasState, (count, ready) => count > 0 && ready);
-
-        AddCommand = ReactiveCommand.CreateFromTask<IngredientKind>(kind =>
-            SendAsync(PlayerActionKind.AddIngredient, ingredient: kind, slot: TargetSlot()), canAdd);
-        FlipCommand = ReactiveCommand.CreateFromTask(() =>
-            SendAsync(PlayerActionKind.FlipIngredient, SelectedIngredient?.Id), selectedInBasket);
-        TakeCommand = ReactiveCommand.CreateFromTask(() =>
-            SendAsync(PlayerActionKind.TakeIngredient, SelectedIngredient?.Id), selectedInBasket);
-        ReturnCommand = ReactiveCommand.CreateFromTask(() =>
-            SendAsync(PlayerActionKind.ReturnIngredient, SelectedIngredient?.Id, slot: TargetSlot()), selectedOnPlate);
-        ToggleBasketCommand = ReactiveCommand.CreateFromTask(() =>
-            SendAsync(BasketOpen ? PlayerActionKind.CloseBasket : PlayerActionKind.OpenBasket),
-            this.WhenAnyValue(x => x.HasState));
-        SubmitCommand = ReactiveCommand.CreateFromTask(() => SendAsync(PlayerActionKind.SubmitOrder), canSubmit);
-        SlotClickCommand = ReactiveCommand.CreateFromTask<SlotViewModel>(slot => ClickSlotAsync(slot.Index));
-        PlateClickCommand = ReactiveCommand.Create<IngredientViewModel>(item => SelectIngredient(item.Id));
-        ExitCommand = ReactiveCommand.Create(() => _main.LeaveMatch("Вы вышли из партии."));
-
         for (var index = 0; index < Basket.DefaultSlotCount; index++)
             Slots.Add(new SlotViewModel(index));
 
-        // Температура отправляется после того, как игрок перестал двигать ползунок.
-        Track(this.WhenAnyValue(x => x.TargetTemperature)
-            .Throttle(TimeSpan.FromMilliseconds(300))
-            .ObserveOn(RxSchedulers.MainThreadScheduler)
-            .Subscribe(value =>
-            {
-                if (_board != null && Math.Abs(_board.TargetTemperature - value) > 0.5)
-                    _ = SendAsync(PlayerActionKind.SetTemperature, temperature: value);
-            }));
-
-        Track(Signal.FromEvent<ProtocolMessage>(
-                handler => _match.MessageReceived += handler,
-                handler => _match.MessageReceived -= handler)
-            .Subscribe(OnMessage));
-
+        _match.MessageReceived += OnMessage;
         if (_match.LatestSnapshot is { } snapshot)
             Apply(snapshot.State);
     }
@@ -103,45 +59,54 @@ public class GameViewModel : ViewModelBase
     public BoardDetails? Board
     {
         get => _board;
-        private set => this.RaiseAndSetIfChanged(ref _board, value);
+        private set => Set(ref _board, value);
     }
 
     public bool HasState
     {
         get => _hasState;
-        private set => this.RaiseAndSetIfChanged(ref _hasState, value);
+        private set => Set(ref _hasState, value);
     }
 
     public TimeSpan Remaining
     {
         get => _remaining;
-        private set => this.RaiseAndSetIfChanged(ref _remaining, value);
+        private set
+        {
+            var seconds = Math.Ceiling(Remaining.TotalSeconds);
+            if (Set(ref _remaining, value) && seconds != Math.Ceiling(value.TotalSeconds))
+            {
+                Changed(nameof(RemainingText));
+                Changed(nameof(FinalSeconds));
+            }
+        }
     }
 
-    public string RemainingText => _remainingText.Value;
+    public string RemainingText => TimeSpan.FromSeconds(Math.Ceiling(Remaining.TotalSeconds)).ToString(@"m\:ss");
+    public bool FinalSeconds => Remaining.TotalSeconds <= 30;
 
     public int Score
     {
         get => _score;
-        private set => this.RaiseAndSetIfChanged(ref _score, value);
+        private set => Set(ref _score, value);
     }
 
     public int OpponentScore
     {
         get => _opponentScore;
-        private set => this.RaiseAndSetIfChanged(ref _opponentScore, value);
+        private set => Set(ref _opponentScore, value);
     }
 
     public string Order
     {
         get => _order;
-        private set => this.RaiseAndSetIfChanged(ref _order, value);
+        private set => Set(ref _order, value);
     }
 
     public int OrderNumber
     {
         get => _orderNumber;
-        private set => this.RaiseAndSetIfChanged(ref _orderNumber, value);
+        private set => Set(ref _orderNumber, value);
     }
 
     public bool BasketOpen
@@ -149,25 +114,32 @@ public class GameViewModel : ViewModelBase
         get => _basketOpen;
         private set
         {
-            this.RaiseAndSetIfChanged(ref _basketOpen, value);
-            this.RaisePropertyChanged(nameof(BasketText));
-            this.RaisePropertyChanged(nameof(BasketButtonText));
+            if (!Set(ref _basketOpen, value)) return;
+            Changed(nameof(BasketText));
+            Changed(nameof(BasketButtonText));
+            RefreshControls();
         }
     }
 
-    public string BasketText => BasketOpen ? "Корзина открыта — нагрев остановлен" : "Корзина закрыта — идёт нагрев";
+    public string BasketText => BasketOpen ? "Корзина открыта" : "Идёт нагрев";
     public string BasketButtonText => BasketOpen ? "Закрыть корзину" : "Открыть корзину";
 
     public double AirTemperature
     {
         get => _airTemperature;
-        private set => this.RaiseAndSetIfChanged(ref _airTemperature, value);
+        private set => Set(ref _airTemperature, value);
     }
 
     public double TargetTemperature
     {
         get => _targetTemperature;
-        set => this.RaiseAndSetIfChanged(ref _targetTemperature, value);
+        set
+        {
+            // Ползунок меняет значение только шагами по 10 градусов.
+            var temperature = Math.Clamp(Math.Round(value / 10) * 10, MinTemperature, MaxTemperature);
+            if (Set(ref _targetTemperature, temperature) && HasState)
+                _ = SendAsync(PlayerActionKind.SetTemperature, temperature: temperature);
+        }
     }
 
     public double MinTemperature => Basket.MinTemperature;
@@ -183,32 +155,42 @@ public class GameViewModel : ViewModelBase
         {
             if (_selectedIngredient != null)
                 _selectedIngredient.IsSelected = false;
-            this.RaiseAndSetIfChanged(ref _selectedIngredient, value);
+            Set(ref _selectedIngredient, value);
             if (value != null)
                 value.IsSelected = true;
-            this.RaisePropertyChanged(nameof(HasSelection));
-            UpdateSelectionFlags();
+            Changed(nameof(HasSelection));
+            RefreshControls();
         }
     }
 
     public bool HasSelection => SelectedIngredient != null;
 
-    public bool SelectedInBasket
-    {
-        get => _selectedInBasket;
-        private set => this.RaiseAndSetIfChanged(ref _selectedInBasket, value);
-    }
+    public bool SelectedInBasket => SelectedIngredient is { InBasket: true };
+    public bool SelectedOnPlate => SelectedIngredient is { InBasket: false };
+    public bool CanAdd => BasketOpen && FreeSlots > 0;
+    public bool CanHandle => BasketOpen && SelectedInBasket;
+    public bool CanTake => CanHandle && Plate.Count < Slots.Count;
+    public bool CanReturn => CanAdd && SelectedOnPlate;
+    public bool CanSubmit => HasState && Plate.Count > 0;
+    public string SlotHint => SelectedSlot is int slot ? $"Место {slot + 1}" : "";
+    public string BasketCount => $"{Slots.Count - FreeSlots} / {Slots.Count}";
+    public string PlateProgress => $"{_readyOnPlate} / {_orderSize}";
+    public bool CanServe => _canServe;
+    public string Hint => _hint;
 
-    public bool SelectedOnPlate
+    private void RefreshControls()
     {
-        get => _selectedOnPlate;
-        private set => this.RaiseAndSetIfChanged(ref _selectedOnPlate, value);
-    }
-
-    private void UpdateSelectionFlags()
-    {
-        SelectedInBasket = SelectedIngredient is { InBasket: true };
-        SelectedOnPlate = SelectedIngredient is { InBasket: false };
+        Changed(nameof(SelectedInBasket));
+        Changed(nameof(SelectedOnPlate));
+        Changed(nameof(CanAdd));
+        Changed(nameof(CanHandle));
+        Changed(nameof(CanTake));
+        Changed(nameof(CanReturn));
+        Changed(nameof(CanSubmit));
+        Changed(nameof(SlotHint));
+        Changed(nameof(BasketCount));
+        foreach (var slot in Slots)
+            slot.IsSelected = slot.Index == (SelectedIngredient?.Slot ?? SelectedSlot);
     }
 
     public int? SelectedSlot
@@ -216,37 +198,43 @@ public class GameViewModel : ViewModelBase
         get => _selectedSlot;
         private set
         {
-            this.RaiseAndSetIfChanged(ref _selectedSlot, value);
-            foreach (var slot in Slots)
-                slot.IsSelected = slot.Index == value;
+            Set(ref _selectedSlot, value);
+            RefreshControls();
         }
     }
 
     public string? Status
     {
         get => _status;
-        private set => this.RaiseAndSetIfChanged(ref _status, value);
+        private set { if (Set(ref _status, value)) Changed(nameof(HasStatus)); }
     }
 
+    public bool HasStatus => Status != null;
     public bool StatusIsError
     {
         get => _statusIsError;
-        private set => this.RaiseAndSetIfChanged(ref _statusIsError, value);
+        private set => Set(ref _statusIsError, value);
     }
 
-    public ReactiveCommand<IngredientKind, RxVoid> AddCommand { get; }
-    public ReactiveCommand<RxVoid, RxVoid> FlipCommand { get; }
-    public ReactiveCommand<RxVoid, RxVoid> TakeCommand { get; }
-    public ReactiveCommand<RxVoid, RxVoid> ReturnCommand { get; }
-    public ReactiveCommand<RxVoid, RxVoid> ToggleBasketCommand { get; }
-    public ReactiveCommand<RxVoid, RxVoid> SubmitCommand { get; }
-    public ReactiveCommand<SlotViewModel, RxVoid> SlotClickCommand { get; }
-    public ReactiveCommand<IngredientViewModel, RxVoid> PlateClickCommand { get; }
-    public ReactiveCommand<RxVoid, RxVoid> ExitCommand { get; }
+    public Task Add(IngredientKind kind) => SendAsync(PlayerActionKind.AddIngredient, ingredient: kind, slot: TargetSlot());
+    public Task ToggleBasket() => SendAsync(BasketOpen ? PlayerActionKind.CloseBasket : PlayerActionKind.OpenBasket);
+    public Task Flip() => SendAsync(PlayerActionKind.FlipIngredient, SelectedIngredient?.Id);
+    public Task Take() => SendAsync(PlayerActionKind.TakeIngredient, SelectedIngredient?.Id);
+    public Task ReturnToBasket() => SendAsync(PlayerActionKind.ReturnIngredient, SelectedIngredient?.Id, slot: TargetSlot());
+    public Task Submit() => SendAsync(PlayerActionKind.SubmitOrder);
+    public void Exit() => _main.LeaveMatch("Вы вышли из партии.");
+    public void Hotter() => TargetTemperature += 10;
+    public void Cooler() => TargetTemperature -= 10;
+    public void SelectPlate(IngredientViewModel item) => SelectIngredient(item.Id);
+    public void ClearSelection() => SelectIngredient(null);
+    public Task SelectSlot(SlotViewModel slot) => ClickSlotAsync(slot.Index);
+
+    protected override void OnDisposing() => _match.MessageReceived -= OnMessage;
 
     // Выбор продукта из сцены или из панели. null снимает выбор.
     public void SelectIngredient(Guid? id)
     {
+        SetStatus(null, false);
         SelectedIngredient = id is { } key && _ingredients.TryGetValue(key, out var item) ? item : null;
         if (SelectedIngredient != null)
             SelectedSlot = null;
@@ -264,6 +252,12 @@ public class GameViewModel : ViewModelBase
             SelectIngredient(slot.Ingredient.Id);
             return Task.CompletedTask;
         }
+        if (!BasketOpen)
+        {
+            SetStatus("Откройте корзину, чтобы переместить или добавить продукт.", true);
+            return Task.CompletedTask;
+        }
+        SetStatus(null, false);
         if (SelectedIngredient is { } selected)
             return SendAsync(selected.InBasket ? PlayerActionKind.MoveIngredient : PlayerActionKind.ReturnIngredient,
                 selected.Id, slot: index);
@@ -308,6 +302,8 @@ public class GameViewModel : ViewModelBase
         var mine = state.Host.PlayerId == _match.Session.LocalId ? state.Host : state.Guest;
         var other = ReferenceEquals(mine, state.Host) ? state.Guest : state.Host;
         Remaining = TimeSpan.FromMilliseconds(state.RemainingMilliseconds);
+        if (mine.Score > Score)
+            SetStatus($"Заказ подан! +{mine.Score - Score} очков", false);
         Score = mine.Score;
         OpponentScore = other.Score;
         Order = mine.Order;
@@ -323,10 +319,14 @@ public class GameViewModel : ViewModelBase
         BasketOpen = board.BasketOpen;
         AirTemperature = board.AirTemperature;
         SyncIngredients(board);
+        UpdateOrder(board);
     }
 
     private void SyncIngredients(BoardDetails board)
     {
+        var oldCount = _ingredients.Count;
+        var oldPlateCount = Plate.Count;
+        var oldSelection = SelectedIngredient?.Slot;
         var present = new HashSet<Guid>();
         IngredientViewModel Get(IngredientDetails details)
         {
@@ -358,10 +358,39 @@ public class GameViewModel : ViewModelBase
         if (SelectedSlot is { } selected && !Slots[selected].IsEmpty)
             SelectedSlot = null;
 
-        this.RaisePropertyChanged(nameof(FreeSlots));
-        this.RaisePropertyChanged(nameof(PlateCount));
-        // Продукт мог переместиться между корзиной и тарелкой.
-        UpdateSelectionFlags();
+        if (oldCount == 0 && board.Basket.Count > 0)
+            SelectIngredient(board.Basket[^1].Id);
+        if (oldCount != _ingredients.Count || oldPlateCount != Plate.Count || oldSelection != SelectedIngredient?.Slot)
+            RefreshControls();
+    }
+
+    // Только подсказки для экрана. Окончательное решение о подаче принимает Core.
+    private void UpdateOrder(BoardDetails board)
+    {
+        var needed = board.OrderItems.ToList();
+        var extra = false;
+        foreach (var item in Plate)
+            if (item.Ready && !needed.Remove(item.Kind))
+                extra = true;
+
+        int ready = board.OrderItems.Count - needed.Count;
+        if (_orderSize != board.OrderItems.Count || _readyOnPlate != ready)
+        {
+            _orderSize = board.OrderItems.Count;
+            _readyOnPlate = ready;
+            Changed(nameof(PlateProgress));
+        }
+        Set(ref _canServe, needed.Count == 0 && Plate.Count == ready, nameof(CanServe));
+        var hint = Slots.Any(slot => slot.Ingredient?.Danger == true) ? "Продукт подгорает! Откройте корзину и достаньте его."
+            : CanServe ? "Всё готово. Подайте заказ!"
+            : extra ? "Верните лишнюю порцию в корзину."
+            : Plate.Any(x => !x.Ready) ? "Верните сырые порции в корзину. Готовность нужна от 85%."
+            : board.Basket.Any(x => x.Doneness >= AirFryArena.Core.Models.Product.ReadyThreshold)
+                ? "Готовые порции можно переложить на тарелку."
+            : board.Basket.Count == 0 ? (BasketOpen ? "Добавьте продукты справа." : "Откройте корзину и добавьте продукты.")
+            : BasketOpen ? "Закройте корзину, чтобы начать нагрев."
+            : "Следите за готовностью. Для подачи нужно 85%.";
+        Set(ref _hint, hint, nameof(Hint));
     }
 
     private void SetStatus(string? text, bool isError)

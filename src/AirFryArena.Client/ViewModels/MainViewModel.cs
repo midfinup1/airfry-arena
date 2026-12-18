@@ -3,7 +3,6 @@ using AirFryArena.Client.Services;
 using AirFryArena.Network.Protocol;
 using AirFryArena.Network.Sessions;
 using Avalonia.Threading;
-using ReactiveUI;
 
 namespace AirFryArena.Client.ViewModels;
 
@@ -25,13 +24,19 @@ public class MainViewModel : ViewModelBase
     public ViewModelBase CurrentScreen
     {
         get => _currentScreen;
-        private set => this.RaiseAndSetIfChanged(ref _currentScreen, value);
+        private set
+        {
+            Set(ref _currentScreen, value);
+            Changed(nameof(InGame));
+        }
     }
+
+    public bool InGame => CurrentScreen is GameViewModel;
 
     public string PlayerName
     {
         get => _playerName;
-        set => this.RaiseAndSetIfChanged(ref _playerName, value);
+        set => Set(ref _playerName, value);
     }
 
     public void ShowMenu(string? notice = null)

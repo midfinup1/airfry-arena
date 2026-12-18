@@ -1,35 +1,40 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:AirFryArena.Client.ViewModels"
-             x:Class="AirFryArena.Client.Views.ConnectView"
-             x:DataType="vm:ConnectViewModel">
-
-    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="380" Spacing="10">
-        <TextBlock Text="{Binding Title}" FontSize="28" FontWeight="Bold" />
-        <TextBlock Text="{Binding PlayerName, StringFormat='Игрок: {0}'}" Opacity="0.7" />
-
-        <StackPanel IsVisible="{Binding IsGuest}" Spacing="4">
-            <TextBlock Text="Адрес ведущего" />
-            <TextBox Text="{Binding Address}" PlaceholderText="Например, 192.168.1.10"
-                     IsEnabled="{Binding !IsBusy}" />
-        </StackPanel>
-
-        <TextBlock Text="Порт" />
-        <TextBox Text="{Binding Port}" IsEnabled="{Binding !IsBusy}" />
-
-        <TextBlock IsVisible="{Binding IsHost}" Text="{Binding LocalAddresses}"
-                   TextWrapping="Wrap" Opacity="0.7" />
-
-        <Button Classes="accent" Content="{Binding ConnectButtonText}" Command="{Binding ConnectCommand}"
-                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-        <Button Content="{Binding CancelButtonText}" Command="{Binding CancelCommand}"
-                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-
-        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
-        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
-        <Border IsVisible="{Binding HasError}" Background="#33E07A5F" CornerRadius="6" Padding="10">
-            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
-        </Border>
-    </StackPanel>
-
+             x:Class="AirFryArena.Client.Views.ConnectView" x:DataType="vm:ConnectViewModel">
+    <Grid ColumnDefinitions="47*,53*" Margin="32,0">
+        <ScrollViewer>
+            <StackPanel MaxWidth="422" Margin="14,24" Spacing="13" VerticalAlignment="Center">
+                <TextBlock Classes="label good" Text="ИГРА ПО СЕТИ"/>
+                <TextBlock Classes="h1" Text="{Binding Title}"/>
+                <TextBlock Classes="name" Text="{Binding PlayerName, StringFormat='Игрок — {0}'}"/>
+                <Border Classes="panel" IsVisible="{Binding IsHost}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="label" Text="АДРЕС ДЛЯ ПОДКЛЮЧЕНИЯ"/>
+                        <SelectableTextBlock FontWeight="Bold" FontSize="26" Foreground="{StaticResource Mint}" Text="{Binding HostAddress}"/>
+                        <TextBlock Classes="muted" Text="{Binding HostHint}"/>
+                        <SelectableTextBlock FontSize="13" Foreground="{StaticResource Dim}" TextWrapping="Wrap"
+                            IsVisible="{Binding HasOtherAddresses}" Text="{Binding OtherAddresses, StringFormat='Другие адреса — {0}'}"/>
+                    </StackPanel>
+                </Border>
+                <StackPanel IsVisible="{Binding IsGuest}" Spacing="8">
+                    <TextBlock Text="Адрес ведущего" FontWeight="SemiBold"/>
+                    <TextBox Text="{Binding Address}" PlaceholderText="Например, 192.168.1.10" IsEnabled="{Binding !IsBusy}"/>
+                    <TextBlock Classes="muted" Text="Введите IP с экрана ведущего. Для двух окон на одном компьютере используйте 127.0.0.1."/>
+                </StackPanel>
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Порт" FontWeight="SemiBold"/>
+                    <TextBox Text="{Binding Port}" MaxLength="5" IsEnabled="{Binding !IsBusy}"/>
+                </StackPanel>
+                <TextBlock Classes="note warning" Text="{Binding Error}" IsVisible="{Binding HasError}"/>
+                <StackPanel IsVisible="{Binding IsBusy}" Spacing="12">
+                    <ProgressBar IsIndeterminate="True" Height="5" Foreground="{StaticResource Mint}"/>
+                    <TextBlock Classes="note" Text="{Binding Status}"/>
+                </StackPanel>
+                <Button Classes="big primary" Content="{Binding ConnectButtonText}" Command="{Binding ConnectAsync}"
+                        IsVisible="{Binding !IsBusy}" IsEnabled="{Binding CanConnect}" IsDefault="True"/>
+                <Button Classes="quiet" Content="{Binding CancelButtonText}" Command="{Binding Cancel}" IsCancel="True"/>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
 </UserControl>
