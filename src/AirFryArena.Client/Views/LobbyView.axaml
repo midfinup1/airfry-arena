@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:views="using:AirFryArena.Client.Views"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:AirFryArena.Client.ViewModels"
-             x:Class="AirFryArena.Client.Views.LobbyView" x:DataType="vm:LobbyViewModel">
+        xmlns:views="using:AirFryArena.Client.Views"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AirFryArena.Client.ViewModels"
+        x:Class="AirFryArena.Client.Views.LobbyView" x:DataType="vm:LobbyViewModel">
     <Grid Background="#85062524">
         <Viewbox StretchDirection="DownOnly" Margin="16">
             <views:PixelBorder Width="555" Classes="panel" Padding="25">
@@ -26,10 +26,10 @@
                             </StackPanel>
                         </Border>
                     </Grid>
-            <TextBlock Classes="muted" Text="{Binding Status}" MinHeight="42"/>
-            <TextBlock Classes="note warning" IsVisible="{Binding HasError}" Text="{Binding Error}"/>
-            <Button Classes="big primary" Content="{Binding ReadyButtonText}" Command="{Binding ToggleReadyAsync}"/>
-            <Button Classes="quiet" Content="Выйти из комнаты" Command="{Binding Leave}"/>
+                    <TextBlock Classes="muted" Text="{Binding Status}" MinHeight="42"/>
+                    <TextBlock Classes="note warning" IsVisible="{Binding HasError}" Text="{Binding Error}"/>
+                    <Button Classes="big primary" Content="{Binding ReadyButtonText}" Command="{Binding ToggleReadyAsync}"/>
+                    <Button Classes="quiet" Content="Выйти из комнаты" Command="{Binding Leave}"/>
                 </StackPanel>
             </views:PixelBorder>
         </Viewbox>

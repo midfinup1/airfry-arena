@@ -1,15 +1,15 @@
 <UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:views="using:AirFryArena.Client.Views"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:AirFryArena.Client.ViewModels"
-             x:Class="AirFryArena.Client.Views.MainMenuView" x:DataType="vm:MainMenuViewModel">
-    <Grid ColumnDefinitions="38*,62*" Margin="20,12">
+        xmlns:views="using:AirFryArena.Client.Views"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AirFryArena.Client.ViewModels"
+        x:Class="AirFryArena.Client.Views.MainMenuView" x:DataType="vm:MainMenuViewModel">
+    <Grid ColumnDefinitions="35*,65*" Margin="20,12">
         <Viewbox IsVisible="{Binding !RulesOpen}" Stretch="Uniform" MaxWidth="510">
             <StackPanel Width="365">
                 <Grid>
-                    <Image Source="/Assets/Logo.png" Width="362"/>
+                    <Image Source="/Assets/Logo.png" Width="362" Margin="0,18,0,0"/>
                     <Path Data="M0,24 h5 v-6 h-5 v-8 h5 v-6 M17,24 h5 v-6 h-5 v-8 h5 v-6 M34,24 h5 v-6 h-5 v-8 h5 v-6"
-                          Stroke="#FFF3CA" StrokeThickness="4" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6">
+                            Stroke="#FFF3CA" StrokeThickness="4" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6">
                         <Path.Styles>
                             <Style Selector="Path">
                                 <Style.Animations>
@@ -33,24 +33,24 @@
                         </Grid>
                         <TextBlock Classes="note warning" IsVisible="{Binding !ValidName}" Text="Введите имя игрока"/>
                         <StackPanel Spacing="11" Margin="0,6" IsEnabled="{Binding ValidName}">
-                        <Button Classes="big primary" Command="{Binding Host}" HorizontalContentAlignment="Stretch">
-                            <Grid ColumnDefinitions="42,*" ColumnSpacing="10">
-                                <Image Source="/Assets/Plus.png" Height="36"/>
-                                <TextBlock Grid.Column="1" Text="СОЗДАТЬ ИГРУ" HorizontalAlignment="Center"/>
-                            </Grid>
-                        </Button>
-                        <Button Classes="big purple" Command="{Binding Join}" HorizontalContentAlignment="Stretch">
-                            <Grid ColumnDefinitions="42,*" ColumnSpacing="10">
-                                <Image Source="/Assets/Plug.png" Height="36"/>
-                                <TextBlock Grid.Column="1" Text="ПОДКЛЮЧИТЬСЯ" HorizontalAlignment="Center"/>
-                            </Grid>
-                        </Button>
-                        <Button Classes="big orange" Command="{Binding Practice}" HorizontalContentAlignment="Stretch">
-                            <Grid ColumnDefinitions="42,*" ColumnSpacing="10">
-                                <Image Source="/Assets/Chef.png" Height="36"/>
-                                <TextBlock Grid.Column="1" Text="ТРЕНИРОВКА" HorizontalAlignment="Center"/>
-                            </Grid>
-                        </Button>
+                            <Button Classes="big primary" Command="{Binding Host}" HorizontalContentAlignment="Stretch">
+                                <Grid ColumnDefinitions="42,*" ColumnSpacing="10">
+                                    <Image Source="/Assets/Plus.png" Height="36"/>
+                                    <TextBlock Grid.Column="1" Text="СОЗДАТЬ ИГРУ" HorizontalAlignment="Center"/>
+                                </Grid>
+                            </Button>
+                            <Button Classes="big purple" Command="{Binding Join}" HorizontalContentAlignment="Stretch">
+                                <Grid ColumnDefinitions="42,*" ColumnSpacing="10">
+                                    <Image Source="/Assets/Plug.png" Height="36"/>
+                                    <TextBlock Grid.Column="1" Text="ПОДКЛЮЧИТЬСЯ" HorizontalAlignment="Center"/>
+                                </Grid>
+                            </Button>
+                            <Button Classes="big orange" Command="{Binding Practice}" HorizontalContentAlignment="Stretch">
+                                <Grid ColumnDefinitions="42,*" ColumnSpacing="10">
+                                    <Image Source="/Assets/Chef.png" Height="36"/>
+                                    <TextBlock Grid.Column="1" Text="ТРЕНИРОВКА" HorizontalAlignment="Center"/>
+                                </Grid>
+                            </Button>
                         </StackPanel>
                         <Border Background="#BD8E58" Height="2"/>
                         <Button Command="{Binding ShowRules}" HorizontalAlignment="Center" Padding="18,5">
@@ -63,21 +63,37 @@
                 </views:PixelBorder>
             </StackPanel>
         </Viewbox>
-        <views:PixelBorder Grid.ColumnSpan="2" Classes="panel" IsVisible="{Binding RulesOpen}" MaxWidth="570" VerticalAlignment="Center">
-            <ScrollViewer>
-                <StackPanel Spacing="12" Margin="10">
-                    <Image Source="/Assets/Book.png" Height="58"/>
-                    <TextBlock Classes="h1" Text="Как играть" HorizontalAlignment="Center"/>
-                    <TextBlock Classes="h2" Text="1. Соберите заказ"/>
-                    <TextBlock Classes="muted" Text="Откройте корзину и добавьте продукты по заказу вверху. Можно выбрать место в корзине или нажать на карточку продукта сразу."/>
-                    <TextBlock Classes="h2" Text="2. Следите за нагревом"/>
-                    <TextBlock Classes="muted" Text="Закройте корзину. Готовность каждой порции видна под аэрогрилем. Для ровной корочки откройте корзину, выберите продукт и переверните его."/>
-                    <TextBlock Classes="h2" Text="3. Подайте блюдо"/>
-                    <TextBlock Classes="muted" Text="При готовности от 85% переложите нужные порции на тарелку и подайте заказ. Корочка даёт больше очков, подгорание их снижает."/>
-                    <TextBlock Classes="note" Text="В сетевой игре побеждает игрок с большим счётом по истечении времени."/>
-                    <Button Classes="big primary" Content="В меню" Command="{Binding HideRules}"/>
-                </StackPanel>
-            </ScrollViewer>
-        </views:PixelBorder>
+        <Viewbox Grid.ColumnSpan="2" IsVisible="{Binding RulesOpen}" StretchDirection="DownOnly">
+            <views:PixelBorder Width="770" Padding="12" Background="#B55430" BorderBrush="{StaticResource Ink}">
+                <Grid ColumnDefinitions="*,6,*">
+                    <views:PixelBorder Classes="panel" Padding="24">
+                        <StackPanel Spacing="13">
+                            <Image Source="/Assets/Book.png" Height="56"/>
+                            <TextBlock Classes="h1" Text="Как играть" HorizontalAlignment="Center"/>
+                            <TextBlock Classes="h2" Text="1. Соберите заказ"/>
+                            <TextBlock Classes="muted" Text="Посмотрите заказ вверху. Откройте корзину и нажмите на продукт справа. Чтобы выбрать место, сначала нажмите на пустую ячейку."/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="18">
+                                <Image Source="/Assets/Chicken.png" Height="50"/>
+                                <Image Source="/Assets/Potato.png" Height="50"/>
+                                <Image Source="/Assets/Broccoli.png" Height="50"/>
+                            </StackPanel>
+                            <TextBlock Classes="h2" Text="2. Следите за нагревом"/>
+                            <TextBlock Classes="muted" Text="Закройте корзину. Проценты под грилем показывают готовность. Для ровной корочки откройте корзину, выберите порцию и переверните её."/>
+                        </StackPanel>
+                    </views:PixelBorder>
+                    <views:PixelBorder Classes="panel" Grid.Column="2" Padding="24">
+                        <StackPanel Spacing="15">
+                            <Image Source="/Assets/Serve.png" Height="70"/>
+                            <TextBlock Classes="h2" Text="3. Подайте блюдо"/>
+                            <TextBlock Classes="muted" Text="При готовности от 85% откройте корзину, выберите продукт и нажмите «На тарелку». Соберите все порции и нажмите «Подать заказ»."/>
+                            <TextBlock Classes="note" Text="Корочка даёт больше очков. Подгорание снижает результат."/>
+                            <TextBlock Classes="h2" Text="Игра по сети"/>
+                            <TextBlock Classes="muted" Text="Когда время закончится, победит игрок с большим количеством очков."/>
+                            <Button Classes="big primary" Content="В меню" Command="{Binding HideRules}"/>
+                        </StackPanel>
+                    </views:PixelBorder>
+                </Grid>
+            </views:PixelBorder>
+        </Viewbox>
     </Grid>
 </UserControl>
