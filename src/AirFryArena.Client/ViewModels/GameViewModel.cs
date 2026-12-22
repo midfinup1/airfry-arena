@@ -82,7 +82,7 @@ public class GameViewModel : ViewModelBase
         }
     }
 
-    public string RemainingText => TimeSpan.FromSeconds(Math.Ceiling(Remaining.TotalSeconds)).ToString(@"m\:ss");
+    public string RemainingText => TimeSpan.FromSeconds(Math.Ceiling(Remaining.TotalSeconds)).ToString(@"mm\:ss");
     public bool FinalSeconds => Remaining.TotalSeconds <= 30;
 
     public int Score
@@ -222,6 +222,18 @@ public class GameViewModel : ViewModelBase
     public Task Take() => SendAsync(PlayerActionKind.TakeIngredient, SelectedIngredient?.Id);
     public Task ReturnToBasket() => SendAsync(PlayerActionKind.ReturnIngredient, SelectedIngredient?.Id, slot: TargetSlot());
     public Task Submit() => SendAsync(PlayerActionKind.SubmitOrder);
+    private bool _confirmExit;
+    public bool ConfirmExit
+    {
+        get => _confirmExit;
+        private set => Set(ref _confirmExit, value);
+    }
+
+    public void AskExit() => ConfirmExit = true;
+    public void Resume() => ConfirmExit = false;
+
+    public IReadOnlyList<Avalonia.Media.Imaging.Bitmap> OrderIcons { get; private set; } = [];
+
     public void Exit() => _main.LeaveMatch("Вы вышли из партии.");
     public void Hotter() => TargetTemperature += 10;
     public void Cooler() => TargetTemperature -= 10;
@@ -306,6 +318,11 @@ public class GameViewModel : ViewModelBase
             SetStatus($"Заказ подан! +{mine.Score - Score} очков", false);
         Score = mine.Score;
         OpponentScore = other.Score;
+        if (OrderNumber != board.OrderNumber || OrderIcons.Count == 0)
+        {
+            OrderIcons = board.OrderItems.Select(IngredientViewModel.IconFor).ToArray();
+            Changed(nameof(OrderIcons));
+        }
         Order = mine.Order;
 
         var board = BoardDetailsJson.Read(mine.Details);

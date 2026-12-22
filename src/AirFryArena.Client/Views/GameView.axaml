@@ -8,15 +8,15 @@
         <Style Selector="Button.cell">
             <Setter Property="Margin" Value="3"/>
             <Setter Property="Padding" Value="3"/>
-            <Setter Property="Background" Value="#2A2848"/>
+            <Setter Property="Background" Value="#FFF0CF"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="VerticalAlignment" Value="Stretch"/>
             <Setter Property="BorderThickness" Value="2"/>
-            <Setter Property="BorderBrush" Value="#383559"/>
+            <Setter Property="BorderBrush" Value="#A87446"/>
         </Style>
         <Style Selector="Button.cell.selected">
-            <Setter Property="Background" Value="#473771"/>
-            <Setter Property="BorderBrush" Value="#C0A2FF"/>
+            <Setter Property="Background" Value="#FFD478"/>
+            <Setter Property="BorderBrush" Value="#9C420D"/>
         </Style>
         <Style Selector="Button.food">
             <Setter Property="Margin" Value="3,0"/>
@@ -24,7 +24,7 @@
             <Setter Property="FontSize" Value="13"/>
         </Style>
         <Style Selector="ProgressBar">
-            <Setter Property="Height" Value="6"/>
+            <Setter Property="Height" Value="8"/>
             <Setter Property="MinWidth" Value="0"/>
             <Setter Property="Template">
                 <ControlTemplate>
@@ -39,7 +39,7 @@
             <Setter Property="MinHeight" Value="0"/>
             <Setter Property="Maximum" Value="1"/>
             <Setter Property="Foreground" Value="{StaticResource Mint}"/>
-            <Setter Property="Background" Value="#413C62"/>
+            <Setter Property="Background" Value="#DDBB86"/>
         </Style>
         <Style Selector="ProgressBar.cooking">
             <Setter Property="Foreground" Value="#FFB54E"/>
@@ -48,36 +48,53 @@
             <Setter Property="Foreground" Value="{StaticResource Mint}"/>
         </Style>
         <Style Selector="ProgressBar.cooking.danger">
-            <Setter Property="Foreground" Value="#FF8464"/>
+            <Setter Property="Foreground" Value="#E04026"/>
         </Style>
         <Style Selector="TextBlock.number">
             <Setter Property="FontSize" Value="24"/>
             <Setter Property="FontWeight" Value="Bold"/>
         </Style>
     </UserControl.Styles>
-    <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="*,345" Margin="18,14" RowSpacing="12" ColumnSpacing="14">
-        <Border Grid.ColumnSpan="2" Classes="panel" Padding="16,10">
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="16">
-                <Image Width="35" Height="36" Source="/Assets/Flame.png"/>
-                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                    <TextBlock Classes="label good" Text="{Binding OrderNumber, StringFormat='ЗАКАЗ № {0}'}"/>
-                    <TextBlock Text="{Binding Order}" FontSize="20" FontWeight="Bold" TextWrapping="Wrap"/>
+    <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="71*,29*" Margin="8" RowSpacing="9" ColumnSpacing="10">
+        <Border Grid.ColumnSpan="2" Classes="panel" Padding="12,7">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="10">
+                <Image Width="35" Source="/Assets/Ticket.png"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Classes="label" Text="{Binding OrderNumber, StringFormat='ЗАКАЗ № {0}'}"/>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                        <ItemsControl ItemsSource="{Binding OrderIcons}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:CompileBindings="False"><Image Height="27" Source="{Binding}"/></DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Grid.Column="1" Text="{Binding Order}" TextWrapping="Wrap" FontSize="16"/>
+                    </Grid>
                 </StackPanel>
-                <Border Grid.Column="2" Background="#17152E" Padding="12,7" CornerRadius="12" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <PathIcon Width="19" Height="19" Foreground="{StaticResource Accent}" Data="M10 0A10 10 0 1 1 9.99 0 M10 2A8 8 0 1 0 10.01 2 M9 4H11V10L15 12L14 14L9 11Z"/>
-                        <TextBlock Text="{Binding RemainingText}" Classes="number" Classes.warning="{Binding FinalSeconds}" MinWidth="60" TextAlignment="Center"/>
+                <Border Grid.Column="2" Background="{StaticResource Mint}" Padding="8,4" CornerRadius="7"
+                        BorderThickness="2" BorderBrush="{StaticResource Line}" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Image Width="31" Source="/Assets/Clock.png"/>
+                        <TextBlock Text="{Binding RemainingText}" FontSize="17" FontFamily="{StaticResource Pixel}" Classes.warning="{Binding FinalSeconds}"/>
                     </StackPanel>
                 </Border>
-                <StackPanel Grid.Column="3" MinWidth="66" MaxWidth="125" VerticalAlignment="Center">
-                    <TextBlock Classes="muted name" Text="{Binding PlayerName}" ToolTip.Tip="{Binding PlayerName}"/>
-                    <TextBlock Text="{Binding Score}" Classes="number good"/>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="5">
+                    <Image Width="34" Source="/Assets/Player.png"/>
+                    <StackPanel VerticalAlignment="Center" MaxWidth="88">
+                        <TextBlock Classes="name" Text="{Binding PlayerName}" ToolTip.Tip="{Binding PlayerName}"/>
+                        <TextBlock FontSize="20" Text="{Binding Score}"/>
+                    </StackPanel>
                 </StackPanel>
-                <StackPanel Grid.Column="4" IsVisible="{Binding IsNetwork}" MinWidth="66" MaxWidth="125" VerticalAlignment="Center">
-                    <TextBlock Classes="muted name" Text="{Binding OpponentName}" ToolTip.Tip="{Binding OpponentName}"/>
-                    <TextBlock Text="{Binding OpponentScore}" Classes="number" Foreground="{StaticResource Accent}"/>
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="5" IsVisible="{Binding IsNetwork}">
+                    <Image Width="34" Source="/Assets/Rival.png"/>
+                    <StackPanel VerticalAlignment="Center" MaxWidth="88">
+                        <TextBlock Classes="name" Text="{Binding OpponentName}" ToolTip.Tip="{Binding OpponentName}"/>
+                        <TextBlock FontSize="20" Text="{Binding OpponentScore}"/>
+                    </StackPanel>
                 </StackPanel>
-                <Button Grid.Column="5" Content="Выйти" Classes="small" Command="{Binding Exit}" VerticalAlignment="Center"/>
+                <Button Grid.Column="5" Content="× Выйти" Classes="small exit" Command="{Binding AskExit}" VerticalAlignment="Center"/>
             </Grid>
         </Border>
         <Border Grid.Row="1" Classes="panel" Background="#1B1932" Padding="14,12">
