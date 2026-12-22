@@ -63,6 +63,17 @@ internal static class AirFryerModel
             end += triangle;
         }
         Array.Resize(ref body, end);
+        // Плавно сужаем верх корпуса к крышке, сохраняя плоскость дисплея.
+        for (int i = 0; i < body.Length; i += 9)
+        {
+            float t = Math.Clamp((body[i + 1] - 3.06f) / .34f, 0, 1);
+            if (t <= 0) continue;
+            float scale = 1 - .085f * t * t;
+            float ny = body[i + 4] * scale + .5f * t * (body[i] * body[i + 3] + body[i + 2] * body[i + 5]);
+            body[i + 4] = ny;
+            body[i] *= scale;
+            body[i + 2] *= scale;
+        }
         return (body, ReadMesh("SlidingBasket"));
     }
 

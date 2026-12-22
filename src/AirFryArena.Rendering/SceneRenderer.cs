@@ -22,7 +22,14 @@ public sealed class SceneRenderer : IDisposable
     private readonly Dictionary<FoodKind, Mesh> _food = [];
     private Mesh _bone;
     private Mesh _ring;
-    private Mesh _backdrop;
+    private Mesh _wall;
+    private Mesh _table;
+    private Mesh _kitchen;
+    private Mesh _grip;
+    private Mesh _steam;
+    private float _steamTime;
+    private float _heat;
+    private bool _wasOpen;
     private Mesh _body;
     private Mesh _basket;
     private readonly Mesh[] _digits = new Mesh[10];
@@ -69,7 +76,6 @@ public sealed class SceneRenderer : IDisposable
                         + vec3(1.0, 0.87, 0.65) * highlight * surface.z;
                 }
                 gl_Position = transform * vec4(position, 1.0);
-                if (surface.x == -3.0) gl_Position = vec4(position.xy, 0.999, 1.0);
             }
             """);
         string varying = es ? "varying" : "in";
@@ -101,13 +107,63 @@ public sealed class SceneRenderer : IDisposable
                     w.z);
             }
 
-            vec3 studio(vec2 point) {
-                point.x *= surface.y;
-                float light = exp(-1.75 * dot(point, point));
-                vec3 wall = mix(vec3(0.106, 0.098, 0.196), vec3(0.28, 0.31, 0.45), light);
-                vec2 floorPoint = (point - vec2(0.0, -0.69)) * vec2(1.42, 6.0);
-                float shadow = exp(-dot(floorPoint, floorPoint));
-                return wall * (1.0 - 0.83 * shadow * (1.0 - surface.z));
+            float contact(vec2 p, vec2 extent) {
+                vec2 d = max(abs(p) - extent, 0.0);
+                return exp(-8.0 * dot(d,d));
+            }
+
+            vec3 tiles(vec2 p) {
+                vec2 uv = p / vec2(1.43, 0.59);
+                uv.x += 0.5 * mod(floor(uv.y), 2.0);
+                vec2 edge = (0.5 - abs(fract(uv) - 0.5)) * vec2(1.43, 0.59);
+                float gap = min(edge.x, edge.y);
+                float bevel = smoothstep(0.008, 0.032, gap);
+                float shade = 0.9 + 0.15 * hash(vec3(floor(uv), 0.0));
+                vec3 glaze = vec3(0.084, 0.207, 0.194) * shade;
+                glaze += vec3(0.05) * (1.0 - bevel) * fract(uv.y);
+                vec3 tile = mix(vec3(0.035, 0.082, 0.078), glaze, smoothstep(0.005, 0.018, gap));
+                float shadow = contact(p - vec2(2.53, 1.64), vec2(0.94, 0.045));
+                shadow = max(shadow, contact(p - vec2(-6.04, 2.56), vec2(1.16, 0.01)) * 0.6);
+                for (int i = -1; i <= 1; i++) {
+                    vec2 tool = p - vec2(-6.01 + float(i) * 0.78, 1.43);
+                    shadow = max(shadow, contact(tool * vec2(1.7, 1.0), vec2(0.07, 0.8)) * 0.55);
+                }
+                return tile * (1.0 - 0.55 * shadow) * (0.7 + 0.3 * smoothstep(0.0, 0.5, p.y));
+            }
+
+            vec3 wood(vec2 p) {
+                float plank = floor(p.y * 1.4);
+                float seam = abs(fract(p.y * 1.4) - 0.5);
+                float warp = noise(vec3(p.x * 0.63, p.y * 3.0, plank));
+                float grain = noise(vec3(p.x * 2.0, p.y * 96.0 + warp * 7.0, plank));
+                float streak = sin(p.y * 90.0 + warp * 15.0);
+                vec3 oak = vec3(0.64, 0.405, 0.255) * (0.84 + 0.14 * grain + 0.18 * warp
+                    + 0.021 * streak + 0.11 * hash(vec3(plank)) - 0.19 * smoothstep(0.488, 0.5, seam));
+                float shadow = contact(p, vec2(1.09, 1.09));
+                vec2 player = mat2(0.796, 0.605, -0.605, 0.796) * (p - vec2(-2.67, 1.26));
+                shadow = max(shadow, contact(player, vec2(0.76, 0.26)));
+                shadow = max(shadow, contact(p - vec2(2.57, -0.57), vec2(0.53, 0.09)));
+                shadow = max(shadow, contact(p - vec2(0.0, surface.y), vec2(0.85, 0.93)) * 0.58);
+                shadow = max(shadow, contact(p - vec2(-4.96, 0.34), vec2(0.23)));
+                shadow = max(shadow, contact(p - vec2(3.89, -0.93), vec2(0.3, 0.06)));
+                vec2 board = mat2(0.878, 0.479, -0.479, 0.878) * (p - vec2(2.94, 0.38));
+                shadow = max(shadow, contact(board, vec2(0.68, 0.35)));
+                return oak * (1.0 - 0.69 * shadow) * (0.68 + 0.32 * exp(-0.06 * dot(p,p)));
+            }
+
+            // Rising wisps above the hot basket.
+            vec4 vapor(vec2 p) {
+                float t = surface.y;
+                float plume = 0.0;
+                for (int i = -1; i <= 1; i++) {
+                    float k = float(i);
+                    float x = p.x - k * 0.53 - 0.13 * sin(7.0 * p.y + 3.0 * t + k * 4.0);
+                    plume += exp(-x*x*33.0);
+                }
+                float cloud = noise(vec3(p * vec2(5.0, 3.0) + vec2(0.0, t * 1.8), t));
+                float edge = 1.0 - smoothstep(0.48, 1.0, length(p));
+                float alpha = edge * surface.z * (0.10 + plume * 0.43) * smoothstep(0.16, 0.8, cloud);
+                return vec4(1.0, 0.95, 0.87, alpha);
             }
 
             vec3 appliance(vec3 base) {
@@ -117,6 +173,8 @@ public sealed class SceneRenderer : IDisposable
                 float metal = smoothstep(0.34, 0.45, base.b);
                 vec3 highlight = vec3(0.67, 0.81, 1.0) * (0.13 * strip + 0.15 * edge);
                 vec3 finish = base * vec3(0.79, 0.86, 1.03) * (0.74 + localPoint.y * 0.13);
+                float brushed = hash(floor(localPoint * vec3(6.0, 420.0, 6.0))) - 0.5;
+                finish += vec3(0.037 * brushed);
                 finish += highlight * (1.0 + metal);
                 if (surface.x == -2.0) {
                     if (localPoint.z > 1.37) return base * 1.35;
@@ -132,7 +190,12 @@ public sealed class SceneRenderer : IDisposable
 
             void main() {
                 vec3 result = shade;
-                if (surface.x == -3.0) result = studio(localPoint.xy);
+                if (surface.x == -6.0) {
+                    {{pixel}} = vapor(localPoint.xz);
+                    return;
+                }
+                if (surface.x == -5.0) result = wood(localPoint.xz);
+                if (surface.x == -3.0) result = tiles(vec2(localPoint.x, -localPoint.z));
                 if (surface.x == -2.0 || surface.x == -1.0) result = appliance(shade);
                 if (surface.x == -4.0) result = vec3(1.0, 0.69, 0.31);
                 if (surface.x > 0.0) {
@@ -174,11 +237,11 @@ public sealed class SceneRenderer : IDisposable
         _backRow = GL.GetUniformLocation(_program, "backRow");
         _frontRow = GL.GetUniformLocation(_program, "frontRow");
         var model = AirFryerModel.Load();
-        // Полноэкранный треугольник для фона и мягкой тени под корпусом.
-        _backdrop = Upload([
-            -1, -1, 0, 0, 0, 1, 1, 1, 1,
-             3, -1, 0, 0, 0, 1, 1, 1, 1,
-            -1,  3, 0, 0, 0, 1, 1, 1, 1]);
+        _wall = Upload(Plane(40, -30, 0));
+        _table = Upload(Plane(40, Kitchen.WallZ, 18));
+        _steam = Upload(Plane(1, -1, 1));
+        _kitchen = Upload(Kitchen.Furnish());
+        _grip = Upload(Kitchen.Grip());
         _body = Upload(model.Body);
         _basket = Upload(model.Basket);
         for (int i = 0; i < _digits.Length; i++)
@@ -203,6 +266,12 @@ public sealed class SceneRenderer : IDisposable
         }
         finally { GL.DeleteShader(shader); }
     }
+
+    private static float[] Plane(float width, float back, float front) =>
+    [
+        -width,0,back,  0,1,0, 1,1,1, -width,0,front, 0,1,0, 1,1,1, width,0,front, 0,1,0, 1,1,1,
+        -width,0,back,  0,1,0, 1,1,1, width,0,front,  0,1,0, 1,1,1, width,0,back,  0,1,0, 1,1,1
+    ];
 
     private Mesh Upload(float[] vertices)
     {
@@ -231,7 +300,11 @@ public sealed class SceneRenderer : IDisposable
         float eased = _travel * _travel * (3 - 2 * _travel);
         float slide = BasketTravel * eased;
         UpdateCamera((float)width / height, eased);
-        Draw(_backdrop, Matrix4x4.Identity, Vector3.One, new(-3, (float)width / height, eased));
+        var wall = Matrix4x4.CreateRotationX(MathF.PI / 2) * Matrix4x4.CreateTranslation(0, 0, Kitchen.WallZ);
+        Draw(_wall, wall, Vector3.One, new(-3, 0, 0));
+        Draw(_table, Matrix4x4.CreateTranslation(0, .019f, 0), Vector3.One, new(-5, slide, 0));
+        Draw(_kitchen, Matrix4x4.Identity, Vector3.One);
+        Draw(_grip, Matrix4x4.CreateTranslation(0, 0, slide), Vector3.One);
         Draw(_body, Matrix4x4.Identity, Vector3.One, new(-2, 0, 0));
         DrawTemperature(temperature);
         float Occupied(int index) => slots[index].HasValue ? 1f : 0f;
@@ -239,11 +312,35 @@ public sealed class SceneRenderer : IDisposable
         GL.Uniform3(_frontRow, Occupied(3), Occupied(4), Occupied(5));
         Draw(_basket, Matrix4x4.CreateTranslation(0, 0, slide), Vector3.One, new(-1, 0, 0));
         DrawContents(slots, selected, hover, slide, dt);
+        DrawSteam(open, temperature, slide, dt);
         for (int i = 0; i < 3; i++) GL.DisableVertexAttribArray(i);
         GL.BindBuffer(BufferTarget.ArrayBuffer, 0);
         GL.UseProgram(0);
         GL.Disable(EnableCap.DepthTest);
         if (_vao != 0) OpenTK.Graphics.OpenGL4.GL.BindVertexArray(0);
+    }
+
+    private void DrawSteam(bool open, int temperature, float slide, float dt)
+    {
+        if (open && !_wasOpen)
+        {
+            _heat = Math.Clamp((temperature - 45) / 110f, 0, 1);
+            _steamTime = 0;
+        }
+        _wasOpen = open;
+        if (!open || _heat == 0 || _steamTime >= 2.3f) return;
+        _steamTime += dt;
+        IsMoving = true;
+        float fade = Math.Clamp((2.3f - _steamTime) / 1.6f, 0, 1);
+        float opacity = _heat * fade * Math.Clamp((slide - .55f) / 1.25f, 0, 1);
+        if (opacity <= 0) return;
+        var model = Matrix4x4.CreateTranslation(0, .88f + .38f * _steamTime, slide + .06f);
+        GL.Enable(EnableCap.Blend);
+        GL.BlendFunc(BlendingFactorSrc.SrcAlpha, BlendingFactorDest.OneMinusSrcAlpha);
+        GL.DepthMask(false);
+        Draw(_steam, model, Vector3.One, new(-6, _steamTime, opacity));
+        GL.DepthMask(true);
+        GL.Disable(EnableCap.Blend);
     }
 
     private void DrawTemperature(int temperature)
@@ -265,7 +362,7 @@ public sealed class SceneRenderer : IDisposable
         var basketCenter = (SlotCenter(0, BasketTravel) + SlotCenter(5, BasketTravel)) / 2;
         var target = Vector3.Lerp(new(0, 1.65f, .25f), basketCenter, eased);
         var direction = Vector3.Normalize(Vector3.Lerp(new(.38f, .36f, 1), new(0, 3.2f, 1), eased));
-        float distance = float.Lerp(7.65f, 3.35f, eased) / Math.Min(1, aspect);
+        float distance = float.Lerp(Math.Max(8.35f, 14.2f / aspect), 3.35f / Math.Min(1, aspect), eased);
         var eye = target + direction * distance;
         GL.Uniform3(_eye, eye.X, eye.Y, eye.Z);
         var view = Matrix4x4.CreateLookAt(eye, target, Vector3.UnitY);
