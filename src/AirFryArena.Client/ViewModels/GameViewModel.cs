@@ -206,9 +206,15 @@ public class GameViewModel : ViewModelBase
     public string? Status
     {
         get => _status;
-        private set { if (Set(ref _status, value)) Changed(nameof(HasStatus)); }
+        private set
+        {
+            if (!Set(ref _status, value)) return;
+            Changed(nameof(HasStatus));
+            Changed(nameof(ShowReward));
+        }
     }
 
+    public bool ShowReward => HasStatus && !StatusIsError;
     public bool HasStatus => Status != null;
     public bool StatusIsError
     {
@@ -412,7 +418,7 @@ public class GameViewModel : ViewModelBase
 
     private void SetStatus(string? text, bool isError)
     {
-        Status = text;
         StatusIsError = isError;
+        Status = text;
     }
 }

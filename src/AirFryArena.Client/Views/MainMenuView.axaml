@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:views="using:AirFryArena.Client.Views"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:AirFryArena.Client.ViewModels"
              x:Class="AirFryArena.Client.Views.MainMenuView" x:DataType="vm:MainMenuViewModel">
@@ -22,7 +23,7 @@
                         </Path.Styles>
                     </Path>
                 </Grid>
-                <Border Classes="panel" Padding="21,14,21,18">
+                <views:PixelBorder Classes="panel" Padding="21,14,21,18">
                     <StackPanel Spacing="10">
                         <TextBlock Classes="note warning" Text="{Binding Notice}" IsVisible="{Binding HasNotice}"/>
                         <TextBlock HorizontalAlignment="Center" FontSize="23" Text="Имя игрока"/>
@@ -59,10 +60,10 @@
                             </StackPanel>
                         </Button>
                     </StackPanel>
-                </Border>
+                </views:PixelBorder>
             </StackPanel>
         </Viewbox>
-        <Border Grid.ColumnSpan="2" Classes="panel" IsVisible="{Binding RulesOpen}" MaxWidth="570" VerticalAlignment="Center">
+        <views:PixelBorder Grid.ColumnSpan="2" Classes="panel" IsVisible="{Binding RulesOpen}" MaxWidth="570" VerticalAlignment="Center">
             <ScrollViewer>
                 <StackPanel Spacing="12" Margin="10">
                     <Image Source="/Assets/Book.png" Height="58"/>
@@ -77,6 +78,6 @@
                     <Button Classes="big primary" Content="В меню" Command="{Binding HideRules}"/>
                 </StackPanel>
             </ScrollViewer>
-        </Border>
+        </views:PixelBorder>
     </Grid>
 </UserControl>

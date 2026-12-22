@@ -1,9 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:views="using:AirFryArena.Client.Views"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:AirFryArena.Client.ViewModels"
              x:Class="AirFryArena.Client.Views.ConnectView" x:DataType="vm:ConnectViewModel">
     <Grid Background="#58042D2C" Margin="0">
-        <Border Classes="panel" Width="470" VerticalAlignment="Center" Margin="12">
+        <views:PixelBorder Classes="panel" Width="470" VerticalAlignment="Center" Margin="12">
             <ScrollViewer>
             <StackPanel Margin="10,4" Spacing="11">
                 <Image Source="/Assets/Plug.png" Height="50"/>
@@ -38,6 +39,6 @@
                 <Button Classes="quiet" Content="{Binding CancelButtonText}" Command="{Binding Cancel}" IsCancel="True"/>
             </StackPanel>
             </ScrollViewer>
-        </Border>
+        </views:PixelBorder>
     </Grid>
 </UserControl>
