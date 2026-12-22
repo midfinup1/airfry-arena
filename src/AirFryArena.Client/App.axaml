@@ -1,24 +1,27 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="AirFryArena.Client.App" RequestedThemeVariant="Dark">
+             x:Class="AirFryArena.Client.App" RequestedThemeVariant="Light">
     <Application.Resources>
-        <SolidColorBrush x:Key="Ink">#F8F8FF</SolidColorBrush>
-        <SolidColorBrush x:Key="Dim">#B9B8D5</SolidColorBrush>
-        <SolidColorBrush x:Key="Mint">#67F7CE</SolidColorBrush>
-        <SolidColorBrush x:Key="Panel">#211F3B</SolidColorBrush>
-        <SolidColorBrush x:Key="Raised">#302E51</SolidColorBrush>
-        <SolidColorBrush x:Key="Line">#454266</SolidColorBrush>
-        <SolidColorBrush x:Key="Peach">#FFA98C</SolidColorBrush>
-        <SolidColorBrush x:Key="Accent">#B59AFF</SolidColorBrush>
-        <RadialGradientBrush x:Key="Sky" Center="78%,35%" GradientOrigin="78%,35%" RadiusX="74%" RadiusY="90%">
-            <GradientStop Offset="0" Color="#342260" />
-            <GradientStop Offset="0.62" Color="#1C1837" />
-            <GradientStop Offset="1" Color="#121125" />
-        </RadialGradientBrush>
+        <FontFamily x:Key="Display">avares://AirFryArena/Assets#Russo One</FontFamily>
+        <FontFamily x:Key="Pixel">avares://AirFryArena/Assets#Press Start 2P</FontFamily>
+        <SolidColorBrush x:Key="Ink">#291709</SolidColorBrush>
+        <SolidColorBrush x:Key="Dim">#70482E</SolidColorBrush>
+        <SolidColorBrush x:Key="Mint">#92E7A8</SolidColorBrush>
+        <SolidColorBrush x:Key="Green">#11603D</SolidColorBrush>
+        <SolidColorBrush x:Key="Panel">#FFE8C2</SolidColorBrush>
+        <SolidColorBrush x:Key="Raised">#FFF2D8</SolidColorBrush>
+        <SolidColorBrush x:Key="Line">#60361D</SolidColorBrush>
+        <SolidColorBrush x:Key="Peach">#AC2E18</SolidColorBrush>
+        <SolidColorBrush x:Key="Accent">#994717</SolidColorBrush>
+        <SolidColorBrush x:Key="Sky">#103433</SolidColorBrush>
     </Application.Resources>
     <Application.Styles>
         <Fluent2Theme />
+        <Style Selector="Image">
+            <Setter Property="RenderOptions.BitmapInterpolationMode" Value="None" />
+        </Style>
         <Style Selector="Window">
+            <Setter Property="FontFamily" Value="{StaticResource Display}" />
             <Setter Property="Background" Value="{StaticResource Sky}" />
             <Setter Property="Foreground" Value="{StaticResource Ink}" />
             <Setter Property="FontSize" Value="15" />
@@ -48,12 +51,12 @@
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
         <Style Selector="TextBlock.note">
-            <Setter Property="Foreground" Value="{StaticResource Mint}" />
+            <Setter Property="Foreground" Value="{StaticResource Green}" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="FontSize" Value="14" />
         </Style>
         <Style Selector="TextBlock.good">
-            <Setter Property="Foreground" Value="{StaticResource Mint}" />
+            <Setter Property="Foreground" Value="{StaticResource Green}" />
         </Style>
         <Style Selector="TextBlock.warning">
             <Setter Property="Foreground" Value="{StaticResource Peach}" />
@@ -64,100 +67,90 @@
         </Style>
         <Style Selector="Border.panel">
             <Setter Property="Background" Value="{StaticResource Panel}" />
-            <Setter Property="CornerRadius" Value="18" />
-            <Setter Property="BorderBrush" Value="#1BDFD9FF" />
-            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="BoxShadow" Value="inset 0 3 0 #FFF7DC, inset 0 -4 0 #DCA972, 0 3 0 #50000000" />
+            <Setter Property="BorderBrush" Value="#41240F" />
+            <Setter Property="BorderThickness" Value="3" />
             <Setter Property="Padding" Value="18" />
         </Style>
         <Style Selector="Button">
-            <Setter Property="Background" Value="{StaticResource Raised}" />
+            <Setter Property="FontFamily" Value="{StaticResource Display}" />
             <Setter Property="Foreground" Value="{StaticResource Ink}" />
+            <Setter Property="Background" Value="{StaticResource Raised}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="CornerRadius" Value="8" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="MinHeight" Value="40" />
-            <Setter Property="MinWidth" Value="0" />
-            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="Padding" Value="10,8" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Transitions">
+                <Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.09"/></Transitions>
+            </Setter>
             <Setter Property="Template">
                 <ControlTemplate>
                     <Panel>
-                        <ContentPresenter Name="ButtonFace"
-                            Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
-                            Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}"
-                            CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}"
-                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-                        <Border Name="Highlight" CornerRadius="{TemplateBinding CornerRadius}" IsHitTestVisible="False" />
+                        <Border Name="Shell" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                BoxShadow="inset 0 3 0 #7FFFFFFF, inset 0 -4 0 #35000000, 0 2 0 #7F422310">
+                            <ContentPresenter Name="PART_ContentPresenter" Margin="0,0,0,2"
+                                Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                Foreground="{TemplateBinding Foreground}" Padding="{TemplateBinding Padding}"
+                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                        <Border Name="Highlight" CornerRadius="{TemplateBinding CornerRadius}" IsHitTestVisible="False"/>
                     </Panel>
                 </ControlTemplate>
             </Setter>
         </Style>
-        <Style Selector="Button:pointerover /template/ Border#Highlight">
-            <Setter Property="Background" Value="#19FFFFFF" />
+        <Style Selector="Button:pointerover">
+            <Setter Property="RenderTransform" Value="translateY(-2px)"/>
         </Style>
-        <Style Selector="Button:pressed /template/ Border#Highlight">
-            <Setter Property="Background" Value="#33000013" />
+        <Style Selector="Button:pressed">
+            <Setter Property="RenderTransform" Value="translateY(2px)"/>
         </Style>
-        <Style Selector="Button:focus-visible /template/ Border#Highlight">
-            <Setter Property="BorderBrush" Value="White" />
-            <Setter Property="BorderThickness" Value="2" />
-        </Style>
-        <Style Selector="Button:disabled /template/ ContentPresenter#ButtonFace">
-            <Setter Property="Background" Value="#363454" />
-            <Setter Property="Foreground" Value="#CCCAE0" />
-            <Setter Property="BorderBrush" Value="#474465" />
-        </Style>
-        <Style Selector="Button:disabled">
-            <Setter Property="Opacity" Value="0.72" />
-            <Setter Property="Cursor" Value="Arrow" />
-        </Style>
-        <Style Selector="Button.primary">
-            <Setter Property="Background" Value="{StaticResource Mint}" />
-            <Setter Property="Foreground" Value="#102734" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="FontWeight" Value="Bold" />
-        </Style>
-        <Style Selector="Button.purple">
-            <Setter Property="Background" Value="#724AE6" />
-            <Setter Property="BorderThickness" Value="0" />
+        <Style Selector="Button.primary"><Setter Property="Background" Value="{StaticResource Mint}"/></Style>
+        <Style Selector="Button.purple"><Setter Property="Background" Value="#90DCF5"/></Style>
+        <Style Selector="Button.orange"><Setter Property="Background" Value="#FFB44F"/></Style>
+        <Style Selector="Button.exit">
+            <Setter Property="Background" Value="#CE392B"/>
+            <Setter Property="Foreground" Value="White"/>
         </Style>
         <Style Selector="Button.big">
-            <Setter Property="Height" Value="54" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="Padding" Value="18,8" />
-            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Height" Value="57"/>
+            <Setter Property="FontSize" Value="21"/>
+            <Setter Property="BorderThickness" Value="3"/>
         </Style>
-        <Style Selector="Button.quiet">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Foreground" Value="{StaticResource Dim}" />
-        </Style>
-        <Style Selector="Button.small">
-            <Setter Property="MinHeight" Value="32" />
-            <Setter Property="Padding" Value="9,4" />
-            <Setter Property="CornerRadius" Value="9" />
-        </Style>
+        <Style Selector="Button.small"><Setter Property="Padding" Value="10,5"/></Style>
         <Style Selector="Button.selected">
-            <Setter Property="BorderBrush" Value="#C0A2FF" />
-            <Setter Property="Background" Value="#473771" />
+            <Setter Property="Background" Value="#FFD069"/>
+            <Setter Property="BorderBrush" Value="#9C420D"/>
+        </Style>
+        <Style Selector="Button:disabled">
+            <Setter Property="Opacity" Value="0.68"/>
+            <Setter Property="Cursor" Value="Arrow"/>
+        </Style>
+        <Style Selector="Button:pointerover /template/ Border#Highlight">
+            <Setter Property="Background" Value="#25FFFFFF"/>
+        </Style>
+        <Style Selector="Button:focus-visible /template/ Border#Highlight">
+            <Setter Property="BorderBrush" Value="#087576"/>
+            <Setter Property="BorderThickness" Value="3"/>
         </Style>
         <Style Selector="TextBox">
-            <Setter Property="Background" Value="#272441" />
-            <Setter Property="Foreground" Value="{StaticResource Ink}" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
-            <Setter Property="MinHeight" Value="48" />
-            <Setter Property="Padding" Value="14,8" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="#FFF6E0"/>
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="FontFamily" Value="{StaticResource Display}"/>
+            <Setter Property="FontSize" Value="19"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="#875433"/>
+            <Setter Property="MinHeight" Value="46"/>
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
     </Application.Styles>
 </Application>

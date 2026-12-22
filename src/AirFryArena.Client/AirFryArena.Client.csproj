@@ -12,6 +12,8 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets/*.png" />
+    <AvaloniaResource Include="Assets/*.ttf" />
+    <None Update="Assets/*-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Avalonia" Version="12.2.1" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.1" />
