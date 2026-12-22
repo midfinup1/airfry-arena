@@ -2,16 +2,18 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:AirFryArena.Client.ViewModels"
              x:Class="AirFryArena.Client.Views.ConnectView" x:DataType="vm:ConnectViewModel">
-    <Grid ColumnDefinitions="47*,53*" Margin="32,0">
-        <ScrollViewer>
-            <StackPanel MaxWidth="422" Margin="14,24" Spacing="13" VerticalAlignment="Center">
+    <Grid Background="#58042D2C" Margin="0">
+        <Border Classes="panel" Width="470" VerticalAlignment="Center" Margin="12">
+            <ScrollViewer>
+            <StackPanel Margin="10,4" Spacing="11">
+                <Image Source="/Assets/Plug.png" Height="50"/>
                 <TextBlock Classes="label good" Text="ИГРА ПО СЕТИ"/>
                 <TextBlock Classes="h1" Text="{Binding Title}"/>
                 <TextBlock Classes="name" Text="{Binding PlayerName, StringFormat='Игрок — {0}'}"/>
-                <Border Classes="panel" IsVisible="{Binding IsHost}">
+                <Border Background="{StaticResource Raised}" Padding="12" CornerRadius="7" IsVisible="{Binding IsHost}">
                     <StackPanel Spacing="8">
                         <TextBlock Classes="label" Text="АДРЕС ДЛЯ ПОДКЛЮЧЕНИЯ"/>
-                        <SelectableTextBlock FontWeight="Bold" FontSize="26" Foreground="{StaticResource Mint}" Text="{Binding HostAddress}"/>
+                        <SelectableTextBlock FontWeight="Bold" FontSize="26" Foreground="{StaticResource Green}" Text="{Binding HostAddress}"/>
                         <TextBlock Classes="muted" Text="{Binding HostHint}"/>
                         <SelectableTextBlock FontSize="13" Foreground="{StaticResource Dim}" TextWrapping="Wrap"
                             IsVisible="{Binding HasOtherAddresses}" Text="{Binding OtherAddresses, StringFormat='Другие адреса — {0}'}"/>
@@ -35,6 +37,7 @@
                         IsVisible="{Binding !IsBusy}" IsEnabled="{Binding CanConnect}" IsDefault="True"/>
                 <Button Classes="quiet" Content="{Binding CancelButtonText}" Command="{Binding Cancel}" IsCancel="True"/>
             </StackPanel>
-        </ScrollViewer>
+            </ScrollViewer>
+        </Border>
     </Grid>
 </UserControl>
