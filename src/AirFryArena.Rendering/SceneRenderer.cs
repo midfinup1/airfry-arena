@@ -283,7 +283,7 @@ public sealed class SceneRenderer : IDisposable
     }
 
     public void Render(int framebuffer, int width, int height, bool open, int temperature,
-        Portion?[] slots, int? selected, int? hover)
+        Portion?[] slots, int? selected, int? hover, bool preview = false)
     {
         if (_vao != 0) OpenTK.Graphics.OpenGL4.GL.BindVertexArray(_vao);
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, framebuffer);
@@ -299,7 +299,7 @@ public sealed class SceneRenderer : IDisposable
         IsMoving = _travel != (open ? 1f : 0f);
         float eased = _travel * _travel * (3 - 2 * _travel);
         float slide = BasketTravel * eased;
-        UpdateCamera((float)width / height, eased);
+        UpdateCamera((float)width / height, eased, preview);
         var wall = Matrix4x4.CreateRotationX(MathF.PI / 2) * Matrix4x4.CreateTranslation(0, 0, Kitchen.WallZ);
         Draw(_wall, wall, Vector3.One, new(-3, 0, 0));
         Draw(_table, Matrix4x4.CreateTranslation(0, .019f, 0), Vector3.One, new(-5, slide, 0));
@@ -357,16 +357,20 @@ public sealed class SceneRenderer : IDisposable
         } while (temperature > 0);
     }
 
-    private void UpdateCamera(float aspect, float eased)
+    private void UpdateCamera(float aspect, float eased, bool preview)
     {
         var basketCenter = (SlotCenter(0, BasketTravel) + SlotCenter(5, BasketTravel)) / 2;
         var target = Vector3.Lerp(new(0, 1.65f, .25f), basketCenter, eased);
         var direction = Vector3.Normalize(Vector3.Lerp(new(.38f, .36f, 1), new(0, 3.2f, 1), eased));
         float distance = float.Lerp(Math.Max(8.35f, 14.2f / aspect), 3.35f / Math.Min(1, aspect), eased);
+        if (preview) distance = Math.Max(7.5f, 10.6f / aspect);
         var eye = target + direction * distance;
         GL.Uniform3(_eye, eye.X, eye.Y, eye.Z);
         var view = Matrix4x4.CreateLookAt(eye, target, Vector3.UnitY);
-        _camera = view * Matrix4x4.CreatePerspectiveFieldOfView(.65f, aspect, .1f, 100);
+        var projection = Matrix4x4.CreatePerspectiveFieldOfView(.65f, aspect, .1f, 100);
+        // В меню оставляем левую часть кадра для выбора режима.
+        if (preview) projection.M31 = -.33f;
+        _camera = view * projection;
     }
 
     private void DrawContents(Portion?[] slots, int? selected, int? hover, float slide, float dt)

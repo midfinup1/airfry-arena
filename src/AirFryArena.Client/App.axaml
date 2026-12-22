@@ -17,9 +17,6 @@
     </Application.Resources>
     <Application.Styles>
         <Fluent2Theme />
-        <Style Selector="Image">
-            <Setter Property="RenderOptions.BitmapInterpolationMode" Value="None" />
-        </Style>
         <Style Selector="Window">
             <Setter Property="FontFamily" Value="{StaticResource Display}" />
             <Setter Property="Background" Value="{StaticResource Sky}" />
