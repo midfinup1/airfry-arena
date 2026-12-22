@@ -78,8 +78,8 @@ internal static class AirFryerModel
         void Segment(char id, float x, float y, bool vertical)
         {
             if (!digits[number].Contains(id)) return;
-            float w = vertical ? .012f : .059f;
-            float h = vertical ? .059f : .012f;
+            float w = vertical ? .018f : .062f;
+            float h = vertical ? .062f : .018f;
             Point(x-w, y-h); Point(x+w, y-h); Point(x+w, y+h);
             Point(x-w, y-h); Point(x+w, y+h); Point(x-w, y+h);
         }

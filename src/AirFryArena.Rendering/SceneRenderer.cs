@@ -22,6 +22,7 @@ public sealed class SceneRenderer : IDisposable
     private readonly Dictionary<FoodKind, Mesh> _food = [];
     private Mesh _bone;
     private Mesh _ring;
+    private Mesh _backdrop;
     private Mesh _body;
     private Mesh _basket;
     private readonly Mesh[] _digits = new Mesh[10];
@@ -49,12 +50,14 @@ public sealed class SceneRenderer : IDisposable
             uniform vec3 eye;
             {{output}} vec3 shade;
             {{output}} vec3 localPoint;
+            {{output}} vec3 reflection;
             uniform vec3 surface;
             void main() {
                 vec3 n = normalize(mat3(model) * normal);
                 float diffuse = max(dot(n, normalize(vec3(-0.5, 0.9, 0.6))), 0.0);
                 float rim = max(dot(n, normalize(vec3(0.7, 0.5, -0.5))), 0.0);
                 vec3 view = normalize(eye - (model * vec4(position, 1.0)).xyz);
+                reflection = reflect(-view, n);
                 vec3 halfway = normalize(view + normalize(vec3(-0.65, 0.85, 0.5)));
                 float highlight = pow(max(dot(n, halfway), 0.0), 32.0);
                 float edge = pow(1.0 - clamp(dot(view, n), 0.0, 1.0), 3.0);
@@ -66,6 +69,7 @@ public sealed class SceneRenderer : IDisposable
                         + vec3(1.0, 0.87, 0.65) * highlight * surface.z;
                 }
                 gl_Position = transform * vec4(position, 1.0);
+                if (surface.x == -3.0) gl_Position = vec4(position.xy, 0.999, 1.0);
             }
             """);
         string varying = es ? "varying" : "in";
@@ -73,6 +77,7 @@ public sealed class SceneRenderer : IDisposable
         Attach(ShaderType.FragmentShader, header + $$"""
             {{varying}} vec3 shade;
             {{varying}} vec3 localPoint;
+            {{varying}} vec3 reflection;
             {{(es ? "" : "out vec4 pixel;")}}
             uniform vec3 surface;
             uniform float variation;
@@ -96,8 +101,40 @@ public sealed class SceneRenderer : IDisposable
                     w.z);
             }
 
+            vec3 studio(vec2 point) {
+                point.x *= surface.y;
+                float light = exp(-1.75 * dot(point, point));
+                vec3 wall = mix(vec3(0.106, 0.098, 0.196), vec3(0.28, 0.31, 0.45), light);
+                vec2 floorPoint = (point - vec2(0.0, -0.69)) * vec2(1.42, 6.0);
+                float shadow = exp(-dot(floorPoint, floorPoint));
+                return wall * (1.0 - 0.83 * shadow * (1.0 - surface.z));
+            }
+
+            vec3 appliance(vec3 base) {
+                vec3 ray = normalize(reflection);
+                float strip = exp(-32.0 * (ray.x + 0.52) * (ray.x + 0.52));
+                float edge = smoothstep(0.74, 1.0, abs(ray.x));
+                float metal = smoothstep(0.34, 0.45, base.b);
+                vec3 highlight = vec3(0.67, 0.81, 1.0) * (0.13 * strip + 0.15 * edge);
+                vec3 finish = base * vec3(0.79, 0.86, 1.03) * (0.74 + localPoint.y * 0.13);
+                finish += highlight * (1.0 + metal);
+                if (surface.x == -2.0) {
+                    if (localPoint.z > 1.37) return base * 1.35;
+                    if (localPoint.z > 1.34 && localPoint.y > 2.34 && localPoint.y < 3.05) {
+                        float gloss = smoothstep(0.1, 0.65, localPoint.x + localPoint.y - 2.7);
+                        return vec3(0.026, 0.038, 0.065) + 0.055 * gloss + highlight * 0.28;
+                    }
+                    float trim = 1.0 - smoothstep(0.012, 0.025, abs(localPoint.y - 1.997));
+                    finish = mix(finish, vec3(0.75, 0.46, 0.24) + highlight, trim);
+                }
+                return finish;
+            }
+
             void main() {
                 vec3 result = shade;
+                if (surface.x == -3.0) result = studio(localPoint.xy);
+                if (surface.x == -2.0 || surface.x == -1.0) result = appliance(shade);
+                if (surface.x == -4.0) result = vec3(1.0, 0.69, 0.31);
                 if (surface.x > 0.0) {
                     // Keep the grain attached to the mesh during a flip.
                     vec3 p = localPoint + vec3(variation, 0.0, -variation);
@@ -113,7 +150,7 @@ public sealed class SceneRenderer : IDisposable
                         result *= 1.0 - spots * 0.46;
                         result *= mix(vec3(1), vec3(0.59, 0.31, 0.14), roast * surface.y);
                     }
-                } else if (surface.x < 0.0 && localPoint.y < 0.5) {
+                } else if (surface.x == -1.0 && localPoint.y < 0.5) {
                     vec3 x = (localPoint.x - vec3(-0.62, 0.0, 0.62)) / 0.31;
                     vec2 z = (localPoint.z - vec2(-0.34, 0.46)) / 0.41;
                     vec3 mask = backRow * exp(-z.x*z.x) + frontRow * exp(-z.y*z.y);
@@ -137,6 +174,11 @@ public sealed class SceneRenderer : IDisposable
         _backRow = GL.GetUniformLocation(_program, "backRow");
         _frontRow = GL.GetUniformLocation(_program, "frontRow");
         var model = AirFryerModel.Load();
+        // Полноэкранный треугольник для фона и мягкой тени под корпусом.
+        _backdrop = Upload([
+            -1, -1, 0, 0, 0, 1, 1, 1, 1,
+             3, -1, 0, 0, 0, 1, 1, 1, 1,
+            -1,  3, 0, 0, 0, 1, 1, 1, 1]);
         _body = Upload(model.Body);
         _basket = Upload(model.Basket);
         for (int i = 0; i < _digits.Length; i++)
@@ -189,7 +231,8 @@ public sealed class SceneRenderer : IDisposable
         float eased = _travel * _travel * (3 - 2 * _travel);
         float slide = BasketTravel * eased;
         UpdateCamera((float)width / height, eased);
-        Draw(_body, Matrix4x4.Identity, Vector3.One);
+        Draw(_backdrop, Matrix4x4.Identity, Vector3.One, new(-3, (float)width / height, eased));
+        Draw(_body, Matrix4x4.Identity, Vector3.One, new(-2, 0, 0));
         DrawTemperature(temperature);
         float Occupied(int index) => slots[index].HasValue ? 1f : 0f;
         GL.Uniform3(_backRow, Occupied(0), Occupied(1), Occupied(2));
@@ -206,8 +249,15 @@ public sealed class SceneRenderer : IDisposable
     private void DrawTemperature(int temperature)
     {
         // Выравниваем число по правому краю, рядом со знаком °C.
-        for (float x = .09f; temperature > 0; temperature /= 10, x -= .245f)
-            Draw(_digits[temperature % 10], Matrix4x4.CreateTranslation(x, 2.79f, 1.38f), new(1.3f));
+        temperature = Math.Clamp(temperature, 0, 999);
+        float x = .09f;
+        do
+        {
+            Draw(_digits[temperature % 10], Matrix4x4.CreateTranslation(x, 2.79f, 1.38f),
+                Vector3.One, new(-4, 0, 0));
+            x -= .245f;
+            temperature /= 10;
+        } while (temperature > 0);
     }
 
     private void UpdateCamera(float aspect, float eased)
