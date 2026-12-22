@@ -41,6 +41,15 @@
             <Setter Property="Foreground" Value="{StaticResource Mint}"/>
             <Setter Property="Background" Value="#413C62"/>
         </Style>
+        <Style Selector="ProgressBar.cooking">
+            <Setter Property="Foreground" Value="#FFB54E"/>
+        </Style>
+        <Style Selector="ProgressBar.cooking.ready">
+            <Setter Property="Foreground" Value="{StaticResource Mint}"/>
+        </Style>
+        <Style Selector="ProgressBar.cooking.danger">
+            <Setter Property="Foreground" Value="#FF8464"/>
+        </Style>
         <Style Selector="TextBlock.number">
             <Setter Property="FontSize" Value="24"/>
             <Setter Property="FontWeight" Value="Bold"/>
@@ -100,10 +109,10 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
-                    <TextBlock Classes="label" Text="В КОРЗИНЕ"/>
+                    <TextBlock Classes="label" Text="ГОТОВНОСТЬ ПОРЦИЙ"/>
                     <TextBlock Grid.Column="1" Classes="label" Text="{Binding BasketCount}"/>
                 </Grid>
-                <ItemsControl Grid.Row="3" ItemsSource="{Binding Slots}" Margin="-3,0" Height="82">
+                <ItemsControl Grid.Row="3" ItemsSource="{Binding Slots}" Margin="-3,0" Height="92">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><UniformGrid Columns="6" Rows="1"/></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
@@ -114,11 +123,14 @@
                                 <Grid>
                                     <TextBlock Text="{Binding Number, StringFormat='0{0}'}" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" Foreground="#8F8BAD" FontWeight="SemiBold"/>
                                     <StackPanel IsVisible="{Binding !IsEmpty}" Spacing="3">
-                                        <Image Height="32" Source="{Binding Ingredient.Icon, FallbackValue={x:Null}}"/>
-                                        <TextBlock Text="{Binding Ingredient.DonenessText, FallbackValue=''}" FontSize="13" FontWeight="Bold"
+                                        <Image Height="29" Source="{Binding Ingredient.Icon, FallbackValue={x:Null}}"/>
+                                        <TextBlock Text="{Binding Ingredient.DonenessText, FallbackValue=''}" FontSize="19" FontWeight="Bold"
                                                    Classes.good="{Binding Ingredient.Ready, FallbackValue=False}" Classes.warning="{Binding Ingredient.Danger, FallbackValue=False}" HorizontalAlignment="Center"/>
-                                        <Border Width="46" HorizontalAlignment="Center" ClipToBounds="True">
-                                            <ProgressBar Value="{Binding Ingredient.Doneness, FallbackValue=0}" MinWidth="0" Width="46"/>
+                                        <Border Margin="4,0" ClipToBounds="True">
+                                            <ProgressBar Classes="cooking" MinWidth="0" Height="7"
+                                                         Value="{Binding Ingredient.Doneness, FallbackValue=0}"
+                                                         Classes.ready="{Binding Ingredient.Ready, FallbackValue=False}"
+                                                         Classes.danger="{Binding Ingredient.Danger, FallbackValue=False}"/>
                                         </Border>
                                     </StackPanel>
                                     <Border IsVisible="{Binding Ingredient.Danger, FallbackValue=False}" Background="#FF906F"
@@ -137,7 +149,7 @@
             <Viewbox Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Center">
                 <StackPanel Width="313" Spacing="10">
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Classes="h2" Text="Температура"/>
+                        <TextBlock Classes="h2" Text="Задано"/>
                         <TextBlock Grid.Column="1" Classes="number good" Text="{Binding TargetTemperature, StringFormat='{}{0:0} °C'}"/>
                     </Grid>
                     <Grid ColumnDefinitions="34,*,34" ColumnSpacing="8" IsEnabled="{Binding HasState}">
@@ -181,7 +193,7 @@
                         <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="10">
                             <TextBlock Text="Готовность" Classes="muted"/>
                             <ProgressBar Grid.Column="1" Value="{Binding SelectedIngredient.Doneness, FallbackValue=0}"/>
-                            <TextBlock Grid.Column="2" Text="{Binding SelectedIngredient.DonenessText, FallbackValue=''}" FontSize="13"/>
+                            <TextBlock Grid.Column="2" Text="{Binding SelectedIngredient.DonenessText, FallbackValue=''}" FontSize="16" FontWeight="Bold"/>
                             <TextBlock Grid.Row="1" Text="Корочка" Classes="muted"/>
                             <ProgressBar Grid.Row="1" Grid.Column="1" Foreground="#FFB54E" Value="{Binding SelectedIngredient.Crust, FallbackValue=0}"/>
                             <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding SelectedIngredient.CrustText, FallbackValue=''}" FontSize="13"/>
