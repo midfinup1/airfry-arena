@@ -318,11 +318,6 @@ public class GameViewModel : ViewModelBase
             SetStatus($"Заказ подан! +{mine.Score - Score} очков", false);
         Score = mine.Score;
         OpponentScore = other.Score;
-        if (OrderNumber != board.OrderNumber || OrderIcons.Count == 0)
-        {
-            OrderIcons = board.OrderItems.Select(IngredientViewModel.IconFor).ToArray();
-            Changed(nameof(OrderIcons));
-        }
         Order = mine.Order;
 
         var board = BoardDetailsJson.Read(mine.Details);
@@ -332,6 +327,11 @@ public class GameViewModel : ViewModelBase
             TargetTemperature = board.TargetTemperature;
         HasState = true;
         Board = board;
+        if (OrderNumber != board.OrderNumber || OrderIcons.Count == 0)
+        {
+            OrderIcons = board.OrderItems.Select(IngredientViewModel.IconFor).ToArray();
+            Changed(nameof(OrderIcons));
+        }
         OrderNumber = board.OrderNumber;
         BasketOpen = board.BasketOpen;
         AirTemperature = board.AirTemperature;
