@@ -2,11 +2,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:AirFryArena.Client.ViewModels"
              x:Class="AirFryArena.Client.Views.ResultsView" x:DataType="vm:ResultsViewModel">
-    <Grid ColumnDefinitions="47*,53*" Margin="32,0">
-        <StackPanel VerticalAlignment="Center" MaxWidth="422" Margin="14" Spacing="18">
-            <TextBlock Classes="label good" Text="ИТОГИ РАУНДА"/>
-            <TextBlock Text="{Binding Title}" Classes="h1"/>
-            <Border Classes="panel">
+    <Grid Background="#85062524">
+        <Viewbox StretchDirection="DownOnly" Margin="16">
+            <Border Width="555" Classes="panel" Padding="25">
+                <StackPanel Spacing="14">
+                    <Image Source="/Assets/Trophy.png" Height="95"/>
+            <TextBlock Classes="label good" HorizontalAlignment="Center" Text="ИТОГИ РАУНДА"/>
+            <TextBlock Text="{Binding Title}" Classes="h1" HorizontalAlignment="Center"/>
+            <Border Padding="16" Background="{StaticResource Raised}" CornerRadius="8">
                 <StackPanel Spacing="8">
                     <TextBlock Text="ВАШИ ОЧКИ" Classes="label"/>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -23,6 +26,8 @@
             </Border>
             <Button IsVisible="{Binding !IsNetwork}" Classes="big primary" Content="Ещё тренировка" Command="{Binding Again}"/>
             <Button Classes="big" Classes.primary="{Binding IsNetwork}" Content="В главное меню" Command="{Binding Menu}"/>
-        </StackPanel>
+                </StackPanel>
+            </Border>
+        </Viewbox>
     </Grid>
 </UserControl>
