@@ -115,6 +115,7 @@ public class GameViewModel : ViewModelBase
         private set
         {
             if (!Set(ref _basketOpen, value)) return;
+            if (!value) ClearSelection();
             Changed(nameof(BasketText));
             Changed(nameof(BasketButtonText));
             RefreshControls();
@@ -176,7 +177,30 @@ public class GameViewModel : ViewModelBase
     public string BasketCount => $"{Slots.Count - FreeSlots} / {Slots.Count}";
     public string PlateProgress => $"{_readyOnPlate} / {_orderSize}";
     public bool CanServe => _canServe;
-    public string Hint => _hint;
+    public string Hint => Moving ? "Выберите свободное место. Esc — отменить."
+        : SelectedSlot is int slot ? $"Место {slot + 1} выбрано. Добавьте продукт справа." : _hint;
+    private bool _moving;
+    public bool Moving
+    {
+        get => _moving;
+        private set
+        {
+            if (!Set(ref _moving, value)) return;
+            Changed(nameof(Hint));
+            Changed(nameof(QuickActions));
+        }
+    }
+
+    public bool QuickActions => CanHandle && !Moving;
+    public bool CanMove => CanHandle && FreeSlots > 0;
+    public bool FromStrip { get; private set; }
+
+    public void BeginMove()
+    {
+        if (!CanMove) return;
+        SetStatus(null, false);
+        Moving = true;
+    }
 
     private void RefreshControls()
     {
@@ -184,6 +208,9 @@ public class GameViewModel : ViewModelBase
         Changed(nameof(SelectedOnPlate));
         Changed(nameof(CanAdd));
         Changed(nameof(CanHandle));
+        Changed(nameof(QuickActions));
+        Changed(nameof(CanMove));
+        Changed(nameof(Hint));
         Changed(nameof(CanTake));
         Changed(nameof(CanReturn));
         Changed(nameof(CanSubmit));
@@ -222,12 +249,27 @@ public class GameViewModel : ViewModelBase
         private set => Set(ref _statusIsError, value);
     }
 
-    public Task Add(IngredientKind kind) => SendAsync(PlayerActionKind.AddIngredient, ingredient: kind, slot: TargetSlot());
+    public Task Add(IngredientKind kind)
+    {
+        if (!CanAdd) return Task.CompletedTask;
+        var target = TargetSlot();
+        ClearSelection();
+        return SendAsync(PlayerActionKind.AddIngredient, ingredient: kind, slot: target);
+    }
     public Task ToggleBasket() => SendAsync(BasketOpen ? PlayerActionKind.CloseBasket : PlayerActionKind.OpenBasket);
-    public Task Flip() => SendAsync(PlayerActionKind.FlipIngredient, SelectedIngredient?.Id);
-    public Task Take() => SendAsync(PlayerActionKind.TakeIngredient, SelectedIngredient?.Id);
+    public Task Flip() => CanHandle && !Moving ? SendAsync(PlayerActionKind.FlipIngredient, SelectedIngredient?.Id) : Task.CompletedTask;
+    public Task Take() => CanTake && !Moving ? SendAsync(PlayerActionKind.TakeIngredient, SelectedIngredient?.Id) : Task.CompletedTask;
     public Task ReturnToBasket() => SendAsync(PlayerActionKind.ReturnIngredient, SelectedIngredient?.Id, slot: TargetSlot());
     public Task Submit() => SendAsync(PlayerActionKind.SubmitOrder);
+    private bool _bookOpen;
+    public bool BookOpen
+    {
+        get => _bookOpen;
+        private set => Set(ref _bookOpen, value);
+    }
+    public void ShowBook() => BookOpen = true;
+    public void HideBook() => BookOpen = false;
+
     private bool _confirmExit;
     public bool ConfirmExit
     {
@@ -235,7 +277,11 @@ public class GameViewModel : ViewModelBase
         private set => Set(ref _confirmExit, value);
     }
 
-    public void AskExit() => ConfirmExit = true;
+    public void AskExit()
+    {
+        _main.Music.Close();
+        ConfirmExit = true;
+    }
     public void Resume() => ConfirmExit = false;
 
     public IReadOnlyList<Avalonia.Media.Imaging.Bitmap> OrderIcons { get; private set; } = [];
@@ -243,8 +289,9 @@ public class GameViewModel : ViewModelBase
     public void Exit() => _main.LeaveMatch("Вы вышли из партии.");
     public void Hotter() => TargetTemperature += 10;
     public void Cooler() => TargetTemperature -= 10;
-    public void SelectPlate(IngredientViewModel item) => SelectIngredient(item.Id);
+    public void SelectPlate(IngredientViewModel item) => SelectIngredient(SelectedIngredient == item ? null : item.Id);
     public void ClearSelection() => SelectIngredient(null);
+    public Task SelectCard(SlotViewModel slot) => ClickSlotAsync(slot.Index, true);
     public Task SelectSlot(SlotViewModel slot) => ClickSlotAsync(slot.Index);
 
     protected override void OnDisposing() => _match.MessageReceived -= OnMessage;
@@ -254,32 +301,32 @@ public class GameViewModel : ViewModelBase
     {
         SetStatus(null, false);
         SelectedIngredient = id is { } key && _ingredients.TryGetValue(key, out var item) ? item : null;
-        if (SelectedIngredient != null)
-            SelectedSlot = null;
+        Moving = false;
+        SelectedSlot = null;
     }
 
-    // Нажатие на место в корзине (кнопка или объект в сцене):
-    // занятое место выбирает продукт, свободное — перемещает или возвращает выбранный продукт.
-    public Task ClickSlotAsync(int index)
+    // Пустая ячейка становится местом для следующей порции. Перенос включается отдельно.
+    public Task ClickSlotAsync(int index, bool fromStrip = false)
     {
-        if (index < 0 || index >= Slots.Count)
-            return Task.CompletedTask;
-        var slot = Slots[index];
-        if (slot.Ingredient != null)
+        if (index < 0 || index >= Slots.Count) return Task.CompletedTask;
+        if (Slots[index].Ingredient is { } item)
         {
-            SelectIngredient(slot.Ingredient.Id);
+            FromStrip = fromStrip;
+            SelectIngredient(SelectedIngredient == item ? null : item.Id);
             return Task.CompletedTask;
         }
         if (!BasketOpen)
         {
-            SetStatus("Откройте корзину, чтобы переместить или добавить продукт.", true);
+            SetStatus("Откройте корзину, чтобы выбрать место.", true);
             return Task.CompletedTask;
         }
-        SetStatus(null, false);
-        if (SelectedIngredient is { } selected)
-            return SendAsync(selected.InBasket ? PlayerActionKind.MoveIngredient : PlayerActionKind.ReturnIngredient,
-                selected.Id, slot: index);
-        SelectedSlot = SelectedSlot == index ? null : index;
+        var target = SelectedSlot == index ? (int?)null : index;
+        var selected = SelectedIngredient;
+        bool move = Moving;
+        ClearSelection();
+        if (move && selected != null)
+            return SendAsync(PlayerActionKind.MoveIngredient, selected.Id, slot: index);
+        SelectedSlot = target;
         return Task.CompletedTask;
     }
 
@@ -381,8 +428,9 @@ public class GameViewModel : ViewModelBase
         if (SelectedSlot is { } selected && !Slots[selected].IsEmpty)
             SelectedSlot = null;
 
-        if (oldCount == 0 && board.Basket.Count > 0)
-            SelectIngredient(board.Basket[^1].Id);
+        // После отправки на тарелку следующий клик не должен возвращать порцию.
+        if (oldSelection != null && SelectedOnPlate)
+            ClearSelection();
         if (oldCount != _ingredients.Count || oldPlateCount != Plate.Count || oldSelection != SelectedIngredient?.Slot)
             RefreshControls();
     }

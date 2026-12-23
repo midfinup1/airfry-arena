@@ -4,7 +4,10 @@
         xmlns:vm="using:AirFryArena.Client.ViewModels"
         x:Class="AirFryArena.Client.Views.MainMenuView" x:DataType="vm:MainMenuViewModel">
     <Grid ColumnDefinitions="35*,65*" Margin="20,12">
-        <Viewbox IsVisible="{Binding !RulesOpen}" Stretch="Uniform" MaxWidth="510">
+        <Viewbox IsVisible="{Binding !RulesOpen}" Stretch="Uniform" MaxWidth="510" Classes.withPlayer="{Binding Music.Open}">
+            <Viewbox.Styles>
+                <Style Selector="Viewbox.withPlayer"><Setter Property="Margin" Value="0,0,0,94"/></Style>
+            </Viewbox.Styles>
             <StackPanel Width="365">
                 <Grid>
                     <Image Source="/Assets/Logo.png" Width="362" Margin="0,18,0,0"/>
@@ -71,14 +74,14 @@
                             <Image Source="/Assets/Book.png" Height="56"/>
                             <TextBlock Classes="h1" Text="Как играть" HorizontalAlignment="Center"/>
                             <TextBlock Classes="h2" Text="1. Соберите заказ"/>
-                            <TextBlock Classes="muted" Text="Посмотрите заказ вверху. Откройте корзину и нажмите на продукт справа. Чтобы выбрать место, сначала нажмите на пустую ячейку."/>
+                            <TextBlock Classes="muted" Text="Нажмите на гриль, затем на продукт справа. Для выбора места нажмите на пустую ячейку. Esc снимает выбор."/>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="18">
                                 <Image Source="/Assets/Chicken.png" Height="50"/>
                                 <Image Source="/Assets/Potato.png" Height="50"/>
                                 <Image Source="/Assets/Broccoli.png" Height="50"/>
                             </StackPanel>
                             <TextBlock Classes="h2" Text="2. Следите за нагревом"/>
-                            <TextBlock Classes="muted" Text="Закройте корзину. Проценты под грилем показывают готовность. Для ровной корочки откройте корзину, выберите порцию и переверните её."/>
+                            <TextBlock Classes="muted" Text="Закройте корзину. Проценты под грилем показывают готовность. Нажмите на порцию в открытой корзине, чтобы перевернуть её. Кнопка со стрелками позволяет её переложить."/>
                         </StackPanel>
                     </views:PixelBorder>
                     <views:PixelBorder Classes="panel" Grid.Column="2" Padding="24">
@@ -86,9 +89,9 @@
                             <Image Source="/Assets/Serve.png" Height="70"/>
                             <TextBlock Classes="h2" Text="3. Подайте блюдо"/>
                             <TextBlock Classes="muted" Text="При готовности от 85% откройте корзину, выберите продукт и нажмите «На тарелку». Соберите все порции и нажмите «Подать заказ»."/>
-                            <TextBlock Classes="note" Text="Корочка даёт больше очков. Подгорание снижает результат."/>
+                            <TextBlock Classes="note" Text="Для смешанного заказа сначала положите курицу, затем картофель. Брокколи готовится быстрее всего."/>
                             <TextBlock Classes="h2" Text="Игра по сети"/>
-                            <TextBlock Classes="muted" Text="Когда время закончится, победит игрок с большим количеством очков."/>
+                            <TextBlock Classes="muted" Text="Побеждает игрок с большим счётом. Корочка даёт до 25 очков за заказ. При среднем подгорании выше 20% теряете очки."/>
                             <Button Classes="big primary" Content="В меню" Command="{Binding HideRules}"/>
                         </StackPanel>
                     </views:PixelBorder>

@@ -33,6 +33,12 @@
             <Setter Property="BorderThickness" Value="2"/>
             <Setter Property="BorderBrush" Value="#A87446"/>
         </Style>
+        <Style Selector="Button.cell.ready">
+            <Setter Property="Background" Value="#B8F4BD"/>
+        </Style>
+        <Style Selector="Button.cell.danger">
+            <Setter Property="Background" Value="#FFAC85"/>
+        </Style>
         <Style Selector="Button.cell.selected">
             <Setter Property="Background" Value="#FFD478"/>
             <Setter Property="BorderBrush" Value="#9C420D"/>
@@ -112,6 +118,7 @@
         </Style>
     </UserControl.Styles>
     <Grid>
+        <Grid IsEnabled="{Binding !BookOpen}">
         <Grid IsEnabled="{Binding !ConfirmExit}" RowDefinitions="Auto,*,Auto" ColumnDefinitions="71*,29*" Margin="8" RowSpacing="9" ColumnSpacing="10">
             <views:PixelBorder Grid.ColumnSpan="2" Classes="panel" Padding="12,8,12,10">
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="10">
@@ -155,7 +162,12 @@
                             <TextBlock FontSize="18" Text="{Binding OpponentScore}"/>
                         </StackPanel>
                     </StackPanel>
-                    <Button Grid.Column="4" Content="× Выйти" Classes="small exit" Height="44" Command="{Binding AskExit}" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6">
+                        <Button Width="42" Height="44" Classes="small music" Click="ToggleMusic" ToolTip.Tip="Музыка" AutomationProperties.Name="Музыка">
+                            <PathIcon Width="18" Height="18" Data="M6 4L19 1V15A4 3 0 1 1 16 12V6L9 8V17A4 3 0 1 1 6 14Z"/>
+                        </Button>
+                        <Button Content="× Выйти" Classes="small exit" Height="44" Command="{Binding AskExit}" VerticalAlignment="Center"/>
+                    </StackPanel>
                 </Grid>
             </views:PixelBorder>
             <Border Grid.Row="1" Background="{StaticResource Sky}" ClipToBounds="True" CornerRadius="10">
@@ -199,6 +211,27 @@
                     </Border>
                 </Grid>
             </Border>
+            <Canvas Grid.Row="1" x:Name="ActionsLayer" IsVisible="{Binding QuickActions}">
+                <views:PixelBorder x:Name="Actions" Width="266" Height="50" Classes="panel" Padding="6,5,6,7">
+                    <Grid ColumnDefinitions="*,*,38" ColumnSpacing="3">
+                        <Button Classes="orange" FontSize="13" Padding="2" Content="Перевернуть" Command="{Binding Flip}"/>
+                        <Button Grid.Column="1" Classes="primary" FontSize="13" Padding="2" Content="На тарелку"
+                                Command="{Binding Take}" IsEnabled="{Binding CanTake}"/>
+                        <Button Grid.Column="2" Padding="1" Command="{Binding BeginMove}" IsEnabled="{Binding CanMove}"
+                                ToolTip.Tip="Переложить в свободное место" AutomationProperties.Name="Переложить">
+                            <PathIcon Width="19" Height="19" Data="M10 0L15 5H11V9H15V5L20 10L15 15V11H11V15H15L10 20L5 15H9V11H5V15L0 10L5 5V9H9V5H5Z"/>
+                        </Button>
+                    </Grid>
+                </views:PixelBorder>
+            </Canvas>
+            <Button Grid.Row="1" IsVisible="{Binding BasketOpen}" Command="{Binding ToggleBasket}"
+                    Classes="orange small" Margin="10" VerticalAlignment="Bottom" HorizontalAlignment="Right"
+                    Width="118" Height="40" AutomationProperties.Name="Задвинуть корзину">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Width="16" Height="16" Data="M0 8L8 0L16 8L13 11L10 8V16H6V8L3 11Z"/>
+                    <TextBlock Text="Закрыть" FontSize="14"/>
+                </StackPanel>
+            </Button>
             <views:PixelBorder Grid.Row="2" Classes="panel" Padding="12,7,12,10">
                 <Grid RowDefinitions="Auto,Auto" RowSpacing="4">
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="7">
@@ -216,8 +249,9 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:SlotViewModel">
-                                <Button Classes="cell" VerticalContentAlignment="Stretch" Classes.selected="{Binding IsSelected}" ToolTip.Tip="{Binding Title}"
-                                        Command="{Binding $parent[ItemsControl].((vm:GameViewModel)DataContext).SelectSlot}" CommandParameter="{Binding}">
+                                <Button Classes="cell" VerticalContentAlignment="Stretch" Classes.ready="{Binding Ingredient.Ready, FallbackValue=False}"
+                                        Classes.danger="{Binding Ingredient.Danger, FallbackValue=False}" Classes.selected="{Binding IsSelected}" ToolTip.Tip="{Binding Title}"
+                                        Command="{Binding $parent[ItemsControl].((vm:GameViewModel)DataContext).SelectCard}" CommandParameter="{Binding}">
                                     <Grid>
                                         <Rectangle Margin="3" Stroke="#C09560" StrokeThickness="1.5" StrokeDashArray="4,3"
                                                 IsVisible="{Binding IsEmpty}" RadiusX="3" RadiusY="3"/>
@@ -287,7 +321,13 @@
                             </Button>
                         </UniformGrid>
                         <Border Background="#BD8E58" Height="2" Margin="0,3"/>
-                        <StackPanel IsVisible="{Binding HasSelection}" Spacing="6">
+                        <Grid Height="152">
+                            <StackPanel IsVisible="{Binding !HasSelection}" VerticalAlignment="Center" Spacing="8">
+                                <TextBlock Classes="h2" Text="Управление порцией"/>
+                                <TextBlock Classes="muted" Text="Нажмите на продукт в открытой корзине или на его карточку внизу."/>
+                                <TextBlock Classes="note" Text="Выберите место нажатием на пустую ячейку. Esc снимает выбор."/>
+                            </StackPanel>
+                        <StackPanel IsVisible="{Binding HasSelection}" Spacing="6" VerticalAlignment="Center">
                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                                 <TextBlock Classes="h2" Text="{Binding SelectedIngredient.Name, FallbackValue=''}"/>
                                 <TextBlock Grid.Column="1" Text="{Binding SelectedIngredient.StateText, FallbackValue=''}" Classes="muted"
@@ -314,12 +354,13 @@
                                 </Border>
                                 <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding SelectedIngredient.BurnText, FallbackValue=''}" FontSize="13"/>
                             </Grid>
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding SelectedInBasket}">
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding SelectedInBasket}" IsEnabled="{Binding !Moving}">
                                 <Button Padding="4" Content="Перевернуть" Command="{Binding Flip}" IsEnabled="{Binding CanHandle}"/>
                                 <Button Grid.Column="1" Classes="purple" Content="На тарелку" Command="{Binding Take}" IsEnabled="{Binding CanTake}"/>
                             </Grid>
                             <Button Content="Вернуть в корзину" Command="{Binding ReturnToBasket}" IsVisible="{Binding SelectedOnPlate}" IsEnabled="{Binding CanReturn}"/>
                         </StackPanel>
+                        </Grid>
                         <TextBlock Text="{Binding PlateProgress, StringFormat='Тарелка   {0}'}" FontSize="19" HorizontalAlignment="Center"/>
                         <Grid Height="80">
                             <Image Source="/Assets/Plate.png" Height="114" Margin="0,-17" IsVisible="{Binding !Plate.Count}"/>
@@ -352,6 +393,24 @@
                 </Viewbox>
             </views:PixelBorder>
         </Grid>
+        </Grid>
+        <Border Background="#880A2423" IsVisible="{Binding BookOpen}">
+            <views:PixelBorder Width="390" VerticalAlignment="Center" Classes="panel" Padding="22">
+                <StackPanel Spacing="12">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Image Source="/Assets/Book.png" Height="42"/>
+                        <TextBlock Text="Как играть" FontSize="26"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Order, StringFormat='Заказ — {0}'}" Classes="h2" TextWrapping="Wrap"/>
+                    <TextBlock Classes="muted" Text="Нажмите на гриль, добавьте продукты и закройте корзину стрелкой. Если в заказе есть курица, начинайте с неё. Брокколи готовится быстрее всего."/>
+                    <TextBlock Classes="h2" Text="Когда доставать"/>
+                    <TextBlock Classes="muted" Text="Дождитесь 85% готовности каждой порции. Откройте корзину, нажмите на продукт и выберите «На тарелку». Проверьте состав и подайте заказ."/>
+                    <TextBlock Classes="note" Text="Ровная корочка даёт до 25 очков. Если среднее подгорание выше 20%, начисляется штраф."/>
+                    <Button Classes="primary" Command="{Binding HideBook}" Content="К готовке"/>
+                    <TextBlock HorizontalAlignment="Center" Classes="muted" Text="Таймер идёт. Esc закрывает книгу." FontSize="13"/>
+                </StackPanel>
+            </views:PixelBorder>
+        </Border>
         <Border Background="#AD0A2423" IsVisible="{Binding ConfirmExit}">
             <views:PixelBorder Classes="panel" VerticalAlignment="Center" Width="380">
                 <StackPanel Spacing="16">

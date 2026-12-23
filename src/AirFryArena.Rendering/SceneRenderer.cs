@@ -4,6 +4,8 @@ using OpenTK.Graphics.ES20;
 
 namespace AirFryArena.Rendering;
 
+public enum KitchenObject { None, Player, Book, Fryer }
+
 public sealed class SceneRenderer : IDisposable
 {
     private int _program;
@@ -25,6 +27,8 @@ public sealed class SceneRenderer : IDisposable
     private Mesh _wall;
     private Mesh _table;
     private Mesh _kitchen;
+    private Mesh _book;
+    private Mesh _player;
     private Mesh _grip;
     private Mesh _steam;
     private float _steamTime;
@@ -78,6 +82,7 @@ public sealed class SceneRenderer : IDisposable
                         + vec3(1.0, 0.87, 0.65) * highlight * surface.z;
                 }
                 gl_Position = transform * vec4(position, 1.0);
+                if (surface.x == -7.0) gl_Position.xy += surface.yz * gl_Position.w;
             }
             """);
         string varying = es ? "varying" : "in";
@@ -195,6 +200,10 @@ public sealed class SceneRenderer : IDisposable
             }
 
             void main() {
+                if (surface.x == -7.0) {
+                    {{pixel}} = vec4(1.0, 0.9, 0.46, 1.0);
+                    return;
+                }
                 vec3 result = shade;
                 if (surface.x == -6.0) {
                     {{pixel}} = vapor(localPoint.xz);
@@ -248,6 +257,8 @@ public sealed class SceneRenderer : IDisposable
         _steam = Upload(Plane(1, -1, 1));
         _preview = preview;
         _kitchen = Upload(Kitchen.Furnish(preview));
+        _book = Upload(Kitchen.BookMesh(preview));
+        _player = Upload(Kitchen.PlayerMesh(preview));
         _grip = Upload(Kitchen.Grip());
         _body = Upload(model.Body);
         _basket = Upload(model.Basket);
@@ -290,7 +301,7 @@ public sealed class SceneRenderer : IDisposable
     }
 
     public void Render(int framebuffer, int width, int height, bool open, int temperature,
-        Portion?[] slots, int? selected, int? hover)
+        Portion?[] slots, int? selected, int? hover, KitchenObject highlight, float scale)
     {
         if (_vao != 0) OpenTK.Graphics.OpenGL4.GL.BindVertexArray(_vao);
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, framebuffer);
@@ -311,7 +322,31 @@ public sealed class SceneRenderer : IDisposable
         Draw(_wall, wall, Vector3.One, new(-3, 0, _preview ? 1 : 0));
         Draw(_table, Matrix4x4.CreateTranslation(0, .019f, 0), Vector3.One, new(-5, slide, _preview ? 1 : 0));
         Draw(_kitchen, Matrix4x4.Identity, Vector3.One);
-        Draw(_grip, Matrix4x4.CreateTranslation(0, 0, slide), Vector3.One);
+        var drawer = Matrix4x4.CreateTranslation(0, 0, slide);
+        if (highlight != KitchenObject.None && _travel == (open ? 1f : 0f))
+        {
+            // Рисуем силуэт со сдвигом на три экранные точки. Сама модель закроет середину.
+            GL.DepthMask(false);
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = i * MathF.PI / 4;
+                var offset = new Vector3(-7, 6 * scale * MathF.Cos(angle) / width, 6 * scale * MathF.Sin(angle) / height);
+                switch (highlight)
+                {
+                    case KitchenObject.Player: Draw(_player, Matrix4x4.Identity, Vector3.One, offset); break;
+                    case KitchenObject.Book: Draw(_book, Matrix4x4.Identity, Vector3.One, offset); break;
+                    case KitchenObject.Fryer:
+                        if (!open) Draw(_body, Matrix4x4.Identity, Vector3.One, offset);
+                        Draw(_basket, drawer, Vector3.One, offset);
+                        Draw(_grip, drawer, Vector3.One, offset);
+                        break;
+                }
+            }
+            GL.DepthMask(true);
+        }
+        Draw(_player, Matrix4x4.Identity, Vector3.One);
+        Draw(_book, Matrix4x4.Identity, Vector3.One);
+        Draw(_grip, drawer, Vector3.One);
         Draw(_body, Matrix4x4.Identity, Vector3.One, new(-2, 0, 0));
         DrawTemperature(temperature);
         float Occupied(int index) => slots[index].HasValue ? 1f : 0f;
@@ -420,18 +455,65 @@ public sealed class SceneRenderer : IDisposable
         }
     }
 
+    public Vector2? SlotPosition(int index)
+    {
+        if (_travel < 1) return null;
+        var point = SlotCenter(index, BasketTravel) + new Vector3(0, .1f, 0);
+        var clip = Vector4.Transform(new Vector4(point, 1), _camera);
+        return new Vector2((1 + clip.X / clip.W) / 2, (1 - clip.Y / clip.W) / 2);
+    }
+
+    public KitchenObject HitTest(float x, float y, bool open)
+    {
+        if (_travel != (open ? 1f : 0f)) return KitchenObject.None;
+        if (!open)
+        {
+            if (HitsBox(x, y, Kitchen.PlayerPose(_preview), new(-.84f, 0, -.33f), new(.84f, 1.31f, .4f)))
+                return KitchenObject.Player;
+            if (HitsBox(x, y, Kitchen.BookPose(_preview), new(-.70f, 0, -.14f), new(.67f, 1.7f, .18f)))
+                return KitchenObject.Book;
+        }
+        return HitsFryer(x, y, open) ? KitchenObject.Fryer : KitchenObject.None;
+    }
+
+    private bool HitsFryer(float x, float y, bool open)
+    {
+        if (_preview) return false;
+        if (!open)
+            return _travel == 0 &&
+                (HitsBox(x, y, Matrix4x4.Identity, new(-1.32f, .12f, -1.32f), new(1.32f, 3.38f, 1.34f)) ||
+                 HitsBox(x, y, Matrix4x4.Identity, new(-.19f, .53f, 1.34f), new(.19f, 1.63f, 1.98f)));
+
+        // Только передний край открытой корзины, за пределами всех шести мест.
+        return _travel == 1 && Pick(x, y) == null &&
+            HitsBox(x, y, Matrix4x4.Identity, new(-1.25f, .16f, BasketTravel + 1.04f),
+                new(1.25f, 1.87f, BasketTravel + 1.41f));
+    }
+
+    private bool HitsBox(float x, float y, Matrix4x4 pose, Vector3 min, Vector3 max)
+    {
+        if (!Matrix4x4.Invert(pose * _camera, out var inverse)) return false;
+        var start = Unproject(inverse, x, y, 0);
+        var direction = Unproject(inverse, x, y, 1) - start;
+        var a = (min - start) / direction;
+        var b = (max - start) / direction;
+        var near = Vector3.Min(a, b);
+        var far = Vector3.Max(a, b);
+        return Math.Max(0, Math.Max(near.X, Math.Max(near.Y, near.Z))) <= Math.Min(far.X, Math.Min(far.Y, far.Z));
+    }
+
+    private static Vector3 Unproject(Matrix4x4 inverse, float x, float y, float depth)
+    {
+        var point = Vector4.Transform(new Vector4(2 * x - 1, 1 - 2 * y, depth, 1), inverse);
+        return new Vector3(point.X, point.Y, point.Z) / point.W;
+    }
+
     // Преобразуем координаты указателя в луч через ближнюю и дальнюю плоскости камеры.
     public int? Pick(float x, float y)
     {
         if (_travel < 1 || !Matrix4x4.Invert(_camera, out var inverse)) return null;
-        Vector3 Unproject(float depth)
-        {
-            var point = Vector4.Transform(new Vector4(2 * x - 1, 1 - 2 * y, depth, 1), inverse);
-            return new Vector3(point.X, point.Y, point.Z) / point.W;
-        }
-
-        var origin = Unproject(0);
-        var ray = Unproject(1) - origin;
+        var origin = Unproject(inverse, x, y, 0);
+        var ray = Unproject(inverse, x, y, 1) - origin;
         var hit = origin + ray * ((.58f - origin.Y) / ray.Y);
         for (int i = 0; i < 6; i++)
         {

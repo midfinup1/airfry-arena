@@ -2,6 +2,7 @@ namespace AirFryArena.Client.ViewModels;
 
 public class MainMenuViewModel(MainViewModel main, string? notice = null) : ViewModelBase
 {
+    public MusicViewModel Music => main.Music;
     private string _playerName = main.PlayerName;
 
     private bool _rulesOpen;
@@ -10,7 +11,11 @@ public class MainMenuViewModel(MainViewModel main, string? notice = null) : View
         get => _rulesOpen;
         set => Set(ref _rulesOpen, value);
     }
-    public void ShowRules() => RulesOpen = true;
+    public void ShowRules()
+    {
+        main.Music.Close();
+        RulesOpen = true;
+    }
     public void HideRules() => RulesOpen = false;
 
     public string PlayerName
