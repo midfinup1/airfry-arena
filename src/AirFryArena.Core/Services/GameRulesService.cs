@@ -13,9 +13,7 @@ public sealed class GameRulesService
         _cookingSimulator = cookingSimulator ?? throw new ArgumentNullException(nameof(cookingSimulator));
     }
 
-    /// <summary>
     /// Запускает раунд для обоих игроков и выдаёт первый заказ.
-    /// </summary>
     public CommandResult StartRound(GameState state, IEnumerable<Order> ordersQueue, TimeSpan? duration = null)
     {
         if (state.Phase == SessionPhase.Playing)
@@ -48,9 +46,8 @@ public sealed class GameRulesService
         return CommandResult.Ok();
     }
 
-    /// <summary>
     /// Продвигает игровой таймер и вызывает расчёт приготовления участника 2.
-    /// </summary>
+ 
     public void Tick(GameState state, double deltaSeconds)
     {
         if (state.Phase != SessionPhase.Playing || deltaSeconds <= 0)
@@ -74,9 +71,7 @@ public sealed class GameRulesService
         }
     }
 
-    /// <summary>
     /// Единая точка обработки игровых команд.
-    /// </summary>
     public CommandResult ExecuteCommand(GameState state, GameCommand command)
     {
         if (state.Phase != SessionPhase.Playing)
@@ -168,6 +163,8 @@ public sealed class GameRulesService
             return CommandResult.Fail("Целевое место уже занято.");
 
         var product = player.Basket.Slots[currentSlot]!;
+        if (product.OwnerId != player.Id)
+            return CommandResult.Fail("Нельзя перемещать чужой продукт.");
         player.Basket.Slots[currentSlot] = null;
         player.Basket.Slots[targetSlot] = product;
         product.BasketSlotIndex = targetSlot;
@@ -187,9 +184,14 @@ public sealed class GameRulesService
         if (slot < 0)
             return CommandResult.Fail("Продукт не найден в корзине.");
 
-        player.Basket.Slots[slot]!.IsFlipped = !player.Basket.Slots[slot]!.IsFlipped;
+        var product = player.Basket.Slots[slot]!;
+        if (product.OwnerId != player.Id)
+            return CommandResult.Fail("Нельзя переворачивать чужой продукт.");
+
+        product.IsFlipped = !product.IsFlipped;
         return CommandResult.Ok();
     }
+
 
     private CommandResult HandleRemoveToPlate(PlayerState player, GameCommand command)
     {
@@ -207,6 +209,8 @@ public sealed class GameRulesService
             return CommandResult.Fail("На тарелке нет места.");
 
         var product = player.Basket.Slots[slot]!;
+        if (product.OwnerId != player.Id)
+            return CommandResult.Fail("Нельзя забирать чужой продукт.");
         player.Basket.Slots[slot] = null;
         product.BasketSlotIndex = null;
         player.Plate.Add(product);
@@ -226,6 +230,9 @@ public sealed class GameRulesService
         if (product is null)
             return CommandResult.Fail("Продукт не найден на тарелке.");
 
+        if (product.OwnerId != player.Id)
+            return CommandResult.Fail("Нельзя возвращать чужой продукт.");
+
         int slot = command.TargetSlotIndex ?? FindFirstFreeSlot(player.Basket);
         if (slot < 0 || slot >= player.Basket.Slots.Length)
             return CommandResult.Fail("В корзине нет свободного места или указан неверный слот.");
@@ -240,15 +247,20 @@ public sealed class GameRulesService
         return CommandResult.Ok();
     }
 
+
     private static CommandResult HandleDiscard(PlayerState player, GameCommand command)
     {
         var product = player.Plate.FirstOrDefault(item => item.Id == command.ProductId);
         if (product is null)
             return CommandResult.Fail("Этой порции нет на тарелке.");
 
+        if (product.OwnerId != player.Id)
+            return CommandResult.Fail("Нельзя выбрасывать чужой продукт.");
+
         player.Plate.Remove(product);
         return CommandResult.Ok();
     }
+
 
     private CommandResult HandleSubmitOrder(GameState state, PlayerState player)
     {
@@ -278,6 +290,28 @@ public sealed class GameRulesService
 
         return CommandResult.Ok();
     }
+    /// Определяет победителя или ничью по итогам раунда.
+   
+    public RoundResult GetRoundResult(GameState state)
+    {
+        var standings = state.Players
+            .OrderByDescending(p => p.Score)
+            .Select(p => (p.Id, p.Name, p.Score))
+            .ToList();
+
+        if (standings.Count == 0)
+            return new RoundResult(true, null, null, 0, standings);
+
+        int maxScore = standings[0].Score;
+        var leaders = standings.Where(s => s.Score == maxScore).ToList();
+
+        if (leaders.Count > 1)
+            return new RoundResult(true, null, null, maxScore, standings);
+
+        var winner = leaders[0];
+        return new RoundResult(false, winner.Id, winner.Name, winner.Score, standings);
+    }
+
 
     private static int FindFirstFreeSlot(Basket basket)
     {
