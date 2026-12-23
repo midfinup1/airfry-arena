@@ -44,6 +44,11 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
         base.OnPropertyChanged(change);
         if (change.Property != BoardProperty) return;
         if (Board?.BasketOpen != true) _hover = null;
+        if (change.OldValue is BoardDetails old && old.BasketOpen != Board?.BasketOpen)
+        {
+            _highlight = KitchenObject.None;
+            Cursor = null;
+        }
         Array.Clear(_slots);
         if (Board is { } board)
         {
@@ -76,6 +81,20 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
         base.Render(context);
     }
 
+    public Point? SlotPosition(int index) => _scene?.SlotPosition(index) is { } p
+        ? new Point(p.X * Bounds.Width, p.Y * Bounds.Height) : null;
+
+    private KitchenObject _highlight;
+    private KitchenObject ObjectAt(Point p)
+    {
+        if (!Ready || _scene == null || Bounds.Width <= 0 || Bounds.Height <= 0) return KitchenObject.None;
+        if (Preview && DataContext is not MainViewModel { CurrentScreen: MainMenuViewModel { RulesOpen: false } })
+            return KitchenObject.None;
+        return _scene.HitTest((float)(p.X / Bounds.Width), (float)(p.Y / Bounds.Height), Board?.BasketOpen == true);
+    }
+
+    private static readonly Cursor Hand = new(StandardCursorType.Hand);
+
     private int? Pick(Point point) => Board?.BasketOpen == true && Ready
         ? _scene?.Pick((float)(point.X / Bounds.Width), (float)(point.Y / Bounds.Height))
         : null;
@@ -83,8 +102,12 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        int? slot = Pick(e.GetPosition(this));
-        if (_hover == slot) return;
+        var point = e.GetPosition(this);
+        int? slot = Pick(point);
+        var hit = ObjectAt(point);
+        Cursor = slot != null || hit != KitchenObject.None ? Hand : null;
+        if (_hover == slot && _highlight == hit) return;
+        _highlight = hit;
         _hover = slot;
         RequestNextFrameRendering();
     }
@@ -92,6 +115,8 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
+        _highlight = KitchenObject.None;
+        Cursor = null;
         _hover = null;
         RequestNextFrameRendering();
     }
@@ -100,8 +125,32 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
     {
         base.OnPointerPressed(e);
         var pointer = e.GetCurrentPoint(this);
-        if (!pointer.Properties.IsLeftButtonPressed || DataContext is not GameViewModel game) return;
-        if (Pick(pointer.Position) is not int index) return;
+        if (!pointer.Properties.IsLeftButtonPressed) return;
+        var hit = ObjectAt(pointer.Position);
+        if (hit == KitchenObject.Book && TopLevel.GetTopLevel(this) is MainWindow owner)
+        {
+            owner.OpenBook();
+            e.Handled = true;
+            return;
+        }
+        if (hit == KitchenObject.Player && TopLevel.GetTopLevel(this) is MainWindow window)
+        {
+            window.TogglePlayer();
+            e.Handled = true;
+            return;
+        }
+        if (DataContext is not GameViewModel game) return;
+        if (hit == KitchenObject.Fryer)
+        {
+            e.Handled = true;
+            await game.ToggleBasket();
+            return;
+        }
+        if (Pick(pointer.Position) is not int index)
+        {
+            game.ClearSelection();
+            return;
+        }
         e.Handled = true;
         await game.ClickSlotAsync(index);
         RequestNextFrameRendering();
@@ -133,7 +182,7 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
         var game = DataContext as GameViewModel;
         var selected = game?.SelectedIngredient?.Slot ?? game?.SelectedSlot;
         int temperature = (int)Math.Round(Board?.AirTemperature ?? (Preview ? 180 : 0));
-        _scene.Render(fb, size.Width, size.Height, Board?.BasketOpen == true, temperature, _slots, selected, _hover);
+        _scene.Render(fb, size.Width, size.Height, Board?.BasketOpen == true, temperature, _slots, selected, _hover, _highlight, (float)scale);
         if (_scene.IsMoving) RequestNextFrameRendering();
         if (!Ready) Ready = true;
     }

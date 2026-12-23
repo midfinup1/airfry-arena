@@ -31,6 +31,7 @@ public class MainViewModel : ViewModelBase
         }
     }
 
+    public MusicViewModel Music { get; } = new();
     public bool InGame => CurrentScreen is GameViewModel;
 
     public string PlayerName
@@ -120,6 +121,8 @@ public class MainViewModel : ViewModelBase
 
     private void Navigate(ViewModelBase screen)
     {
+        Music.Close();
+        Music.Suspended = false;
         var previous = _currentScreen;
         CurrentScreen = screen;
         previous?.Dispose();
@@ -128,6 +131,7 @@ public class MainViewModel : ViewModelBase
     protected override void OnDisposing()
     {
         StopMatch();
+        Music.Dispose();
         _currentScreen?.Dispose();
     }
 }

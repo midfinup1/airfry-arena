@@ -95,6 +95,7 @@ public sealed class GameRulesService
             GameCommandType.FlipProduct => HandleFlipProduct(player, command),
             GameCommandType.RemoveToPlate => HandleRemoveToPlate(player, command),
             GameCommandType.ReturnToBasket => HandleReturnToBasket(player, command),
+            GameCommandType.DiscardFromPlate => HandleDiscard(player, command),
             GameCommandType.SubmitOrder => HandleSubmitOrder(state, player),
             _ => CommandResult.Fail("Неизвестная команда.")
         };
@@ -236,6 +237,16 @@ public sealed class GameRulesService
         product.BasketSlotIndex = slot;
         player.Basket.Slots[slot] = product;
 
+        return CommandResult.Ok();
+    }
+
+    private static CommandResult HandleDiscard(PlayerState player, GameCommand command)
+    {
+        var product = player.Plate.FirstOrDefault(item => item.Id == command.ProductId);
+        if (product is null)
+            return CommandResult.Fail("Этой порции нет на тарелке.");
+
+        player.Plate.Remove(product);
         return CommandResult.Ok();
     }
 

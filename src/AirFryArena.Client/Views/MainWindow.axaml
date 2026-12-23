@@ -33,11 +33,58 @@
     </Window.DataTemplates>
 
     <Grid>
-        <Grid IsVisible="{Binding !InGame}" IsHitTestVisible="False">
+        <Grid IsVisible="{Binding !InGame}">
             <Image Source="/Assets/Hero.png" HorizontalAlignment="Right" Width="560" IsVisible="{Binding !#Kitchen.Ready}"/>
             <views:AirFryerSceneControl x:Name="Kitchen" Preview="True"/>
         </Grid>
         <ContentControl Content="{Binding CurrentScreen}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+        <Button x:Name="MenuMusic" IsEnabled="{Binding !Music.Suspended}" IsVisible="{Binding !InGame}" VerticalAlignment="Top" HorizontalAlignment="Right"
+                Classes="small music" Classes.primary="{Binding Music.Playing}" Command="{Binding Music.Toggle}"
+                Height="40" Margin="16" AutomationProperties.Name="Музыка">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Width="15" Height="15" Data="M6 4L19 1V15A4 3 0 1 1 16 12V6L9 8V17A4 3 0 1 1 6 14Z"/>
+                <TextBlock Text="Музыка"/>
+            </StackPanel>
+        </Button>
+        <Canvas x:Name="PlayerLayer" IsVisible="{Binding !Music.Suspended}">
+            <views:PixelBorder x:Name="Radio" IsVisible="{Binding Music.Open}" Width="224" Height="82"
+                               Classes="panel" Padding="8,7,8,9">
+                <Grid RowDefinitions="26,34" RowSpacing="6">
+                    <Grid ColumnDefinitions="*,25" ColumnSpacing="5">
+                        <Border x:Name="Grip" Cursor="SizeAll" Background="{StaticResource Sky}" CornerRadius="4"
+                                Padding="7,0" ToolTip.Tip="{Binding Music.Info}">
+                            <Grid ColumnDefinitions="15,*" ColumnSpacing="5">
+                                <PathIcon Width="12" Height="12" Foreground="{StaticResource Mint}"
+                                          Data="M0 0H4V3H0Z M7 0H11V3H7Z M0 6H4V9H0Z M7 6H11V9H7Z M0 12H4V15H0Z M7 12H11V15H7Z"/>
+                                <TextBlock Grid.Column="1" Foreground="{StaticResource Mint}" Text="{Binding Music.Title}"
+                                           TextTrimming="CharacterEllipsis" FontSize="13"/>
+                            </Grid>
+                        </Border>
+                        <Button Grid.Column="1" Padding="0" MinWidth="0" MinHeight="0" Content="×"
+                                Command="{Binding Music.Close}" AutomationProperties.Name="Закрыть плеер"/>
+                    </Grid>
+                    <Grid Grid.Row="1" ColumnDefinitions="32,38,32,16,*" ColumnSpacing="4">
+                        <Button Padding="0" MinWidth="0" Height="32" MinHeight="0" Command="{Binding Music.Previous}" IsEnabled="{Binding Music.CanSkip}" AutomationProperties.Name="Предыдущий трек">
+                            <PathIcon Width="12" Height="12" Data="M0 0H3V16H0Z M4 8L17 0V16Z"/>
+                        </Button>
+                        <Button Grid.Column="1" Padding="0" MinWidth="0" Height="32" MinHeight="0" Classes="primary" Command="{Binding Music.PlayPause}"
+                                AutomationProperties.Name="{Binding Music.PlayText}" IsEnabled="{Binding Music.CanPlay}">
+                            <Grid>
+                                <PathIcon IsVisible="{Binding !Music.Playing}" Width="13" Height="14" Data="M1 0L15 8L1 16Z"/>
+                                <PathIcon IsVisible="{Binding Music.Playing}" Width="13" Height="14" Data="M0 0H5V16H0Z M9 0H14V16H9Z"/>
+                            </Grid>
+                        </Button>
+                        <Button Grid.Column="2" Padding="0" MinWidth="0" Height="32" MinHeight="0" Command="{Binding Music.Next}" IsEnabled="{Binding Music.CanSkip}" AutomationProperties.Name="Следующий трек">
+                            <PathIcon Width="12" Height="12" Data="M14 0H17V16H14Z M13 8L0 0V16Z"/>
+                        </Button>
+                        <PathIcon Grid.Column="3" Width="16" Height="14" Foreground="{StaticResource Ink}"
+                                  Data="M0 4H4V2H6V0H8V14H6V12H4V10H0Z M10 4H12V10H10Z M12 0H14V2H12Z M14 2H16V12H14Z M12 12H14V14H12Z"/>
+                        <Slider Grid.Column="4" Classes="volume" Height="32" MinHeight="0" MinWidth="0" Maximum="100"
+                                Cursor="Hand" Value="{Binding Music.Volume, Mode=TwoWay}"
+                                ToolTip.Tip="{Binding Music.Volume, StringFormat='{}{0:0}%'}" AutomationProperties.Name="Громкость музыки"/>
+                    </Grid>
+                </Grid>
+            </views:PixelBorder>
+        </Canvas>
     </Grid>
-
 </Window>

@@ -26,10 +26,6 @@ internal sealed class Kitchen
             scene.Box(new(1.35f, y - .03f, .06f), new(.014f, .012f, 1.22f), new(.42f, .45f, .5f));
         }
         // В главном меню предметы собраны ближе к грилю, чтобы освободить место для кнопок.
-        scene._pose = Matrix4x4.CreateRotationY(.65f) *
-            (preview ? Matrix4x4.CreateScale(.76f) * Matrix4x4.CreateTranslation(-1.32f, .02f, 1.97f)
-                     : Matrix4x4.CreateTranslation(-2.67f, .02f, 1.26f));
-        scene.Player();
         scene._pose = preview ? Matrix4x4.CreateTranslation(-2.01f, .02f, .79f)
                               : Matrix4x4.CreateTranslation(-4.96f, .02f, .34f);
         scene.Basil();
@@ -43,10 +39,6 @@ internal sealed class Kitchen
             (preview ? Matrix4x4.CreateScale(.8f) * Matrix4x4.CreateTranslation(2.13f, .02f, .93f)
                      : Matrix4x4.CreateTranslation(2.94f, .02f, .38f));
         scene.Board();
-        scene._pose = Matrix4x4.CreateRotationX(-.21f) * Matrix4x4.CreateRotationY(.08f)
-            * (preview ? Matrix4x4.CreateScale(.82f) * Matrix4x4.CreateTranslation(2.06f, .044f, -.26f)
-                       : Matrix4x4.CreateTranslation(2.57f, .049f, -.57f));
-        scene.Cookbook();
         scene._pose = preview ? Matrix4x4.CreateScale(.81f) * Matrix4x4.CreateTranslation(-5.45f, 2.64f, WallZ)
                               : Matrix4x4.CreateTranslation(-6.12f, 2.64f, WallZ);
         scene.Utensils();
@@ -215,6 +207,10 @@ internal sealed class Kitchen
         }
     }
 
+    public static Matrix4x4 PlayerPose(bool preview) => Matrix4x4.CreateRotationY(.65f) *
+            (preview ? Matrix4x4.CreateScale(.76f) * Matrix4x4.CreateTranslation(-1.32f, .02f, 1.97f)
+                     : Matrix4x4.CreateTranslation(-2.67f, .02f, 1.26f));
+
     private void Player()
     {
         Vector3 mint = new(.24f, .73f, .68f);
@@ -237,6 +233,24 @@ internal sealed class Kitchen
         Disc(.395f, .335f, .36f, .175f, Ink);
         Disc(.395f, .335f, .378f, .133f, Brass);
         Box(new(.395f, .42f, .39f), new(.019f, .07f, .01f), Ink);
+    }
+
+    public static Matrix4x4 BookPose(bool preview) => Matrix4x4.CreateRotationX(-.21f) * Matrix4x4.CreateRotationY(.08f)
+            * (preview ? Matrix4x4.CreateScale(.82f) * Matrix4x4.CreateTranslation(2.06f, .044f, -.26f)
+                       : Matrix4x4.CreateTranslation(2.57f, .049f, -.57f));
+
+    public static float[] BookMesh(bool preview)
+    {
+        var scene = new Kitchen { _pose = BookPose(preview) };
+        scene.Cookbook();
+        return scene._vertices.ToArray();
+    }
+
+    public static float[] PlayerMesh(bool preview)
+    {
+        var scene = new Kitchen { _pose = PlayerPose(preview) };
+        scene.Player();
+        return scene._vertices.ToArray();
     }
 
     private void Cookbook()

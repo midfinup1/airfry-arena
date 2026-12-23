@@ -45,6 +45,12 @@
           "Avalonia": "12.2.1"
         }
       },
+      "Miniaudio.Net": {
+        "type": "Direct",
+        "requested": "[0.2.0, )",
+        "resolved": "0.2.0",
+        "contentHash": "h9A/N6yAA1IHUE9PEfxVwVt7+oUoaIiYy6RiCaYbiUzI1+JwHFaJYo8fohsBOV+Rx8hNEdVfyabTxoDBMjoEyQ=="
+      },
       "Avalonia.Angle.Windows.Natives": {
         "type": "Transitive",
         "resolved": "2.1.27548.20260419",
