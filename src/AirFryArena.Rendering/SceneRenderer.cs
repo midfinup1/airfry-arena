@@ -40,7 +40,9 @@ public sealed class SceneRenderer : IDisposable
     public bool IsMoving { get; private set; }
     private readonly record struct Mesh(int Buffer, int Count);
 
-    public void Initialize(bool es)
+    private bool _preview;
+
+    public void Initialize(bool es, bool preview = false)
     {
         if (!es) _vao = OpenTK.Graphics.OpenGL4.GL.GenVertexArray();
         string header = es ? "#version 100\nprecision highp float;\n" : "#version 150\n";
@@ -140,13 +142,14 @@ public sealed class SceneRenderer : IDisposable
                 vec3 oak = vec3(0.64, 0.405, 0.255) * (0.84 + 0.14 * grain + 0.18 * warp
                     + 0.021 * streak + 0.11 * hash(vec3(plank)) - 0.19 * smoothstep(0.488, 0.5, seam));
                 float shadow = contact(p, vec2(1.09, 1.09));
-                vec2 player = mat2(0.796, 0.605, -0.605, 0.796) * (p - vec2(-2.67, 1.26));
-                shadow = max(shadow, contact(player, vec2(0.76, 0.26)));
-                shadow = max(shadow, contact(p - vec2(2.57, -0.57), vec2(0.53, 0.09)));
+                bool menu = surface.z > 0.5;
+                vec2 player = mat2(0.796, 0.605, -0.605, 0.796) * (p - (menu ? vec2(-1.32, 1.97) : vec2(-2.67, 1.26)));
+                shadow = max(shadow, contact(player, menu ? vec2(0.55, 0.2) : vec2(0.76, 0.26)));
+                shadow = max(shadow, contact(p - (menu ? vec2(2.06, -0.26) : vec2(2.57, -0.57)), vec2(0.53, 0.09)));
                 shadow = max(shadow, contact(p - vec2(0.0, surface.y), vec2(0.85, 0.93)) * 0.58);
-                shadow = max(shadow, contact(p - vec2(-4.96, 0.34), vec2(0.23)));
+                shadow = max(shadow, contact(p - (menu ? vec2(-2.01, 0.79) : vec2(-4.96, 0.34)), vec2(0.23)));
                 shadow = max(shadow, contact(p - vec2(3.89, -0.93), vec2(0.3, 0.06)));
-                vec2 board = mat2(0.878, 0.479, -0.479, 0.878) * (p - vec2(2.94, 0.38));
+                vec2 board = mat2(0.878, 0.479, -0.479, 0.878) * (p - (menu ? vec2(2.13, 0.93) : vec2(2.94, 0.38)));
                 shadow = max(shadow, contact(board, vec2(0.68, 0.35)));
                 return oak * (1.0 - 0.69 * shadow) * (0.68 + 0.32 * exp(-0.06 * dot(p,p)));
             }
@@ -240,7 +243,8 @@ public sealed class SceneRenderer : IDisposable
         _wall = Upload(Plane(40, -30, 0));
         _table = Upload(Plane(40, Kitchen.WallZ, 18));
         _steam = Upload(Plane(1, -1, 1));
-        _kitchen = Upload(Kitchen.Furnish());
+        _preview = preview;
+        _kitchen = Upload(Kitchen.Furnish(preview));
         _grip = Upload(Kitchen.Grip());
         _body = Upload(model.Body);
         _basket = Upload(model.Basket);
@@ -299,10 +303,10 @@ public sealed class SceneRenderer : IDisposable
         IsMoving = _travel != (open ? 1f : 0f);
         float eased = _travel * _travel * (3 - 2 * _travel);
         float slide = BasketTravel * eased;
-        UpdateCamera((float)width / height, eased);
+        UpdateCamera((float)width / height, eased, _preview);
         var wall = Matrix4x4.CreateRotationX(MathF.PI / 2) * Matrix4x4.CreateTranslation(0, 0, Kitchen.WallZ);
         Draw(_wall, wall, Vector3.One, new(-3, 0, 0));
-        Draw(_table, Matrix4x4.CreateTranslation(0, .019f, 0), Vector3.One, new(-5, slide, 0));
+        Draw(_table, Matrix4x4.CreateTranslation(0, .019f, 0), Vector3.One, new(-5, slide, _preview ? 1 : 0));
         Draw(_kitchen, Matrix4x4.Identity, Vector3.One);
         Draw(_grip, Matrix4x4.CreateTranslation(0, 0, slide), Vector3.One);
         Draw(_body, Matrix4x4.Identity, Vector3.One, new(-2, 0, 0));
@@ -357,16 +361,20 @@ public sealed class SceneRenderer : IDisposable
         } while (temperature > 0);
     }
 
-    private void UpdateCamera(float aspect, float eased)
+    private void UpdateCamera(float aspect, float eased, bool preview)
     {
         var basketCenter = (SlotCenter(0, BasketTravel) + SlotCenter(5, BasketTravel)) / 2;
         var target = Vector3.Lerp(new(0, 1.65f, .25f), basketCenter, eased);
         var direction = Vector3.Normalize(Vector3.Lerp(new(.38f, .36f, 1), new(0, 3.2f, 1), eased));
         float distance = float.Lerp(Math.Max(8.35f, 14.2f / aspect), 3.35f / Math.Min(1, aspect), eased);
+        if (preview) distance = Math.Max(8.15f, 13.1f / aspect);
         var eye = target + direction * distance;
         GL.Uniform3(_eye, eye.X, eye.Y, eye.Z);
         var view = Matrix4x4.CreateLookAt(eye, target, Vector3.UnitY);
-        _camera = view * Matrix4x4.CreatePerspectiveFieldOfView(.65f, aspect, .1f, 100);
+        var projection = Matrix4x4.CreatePerspectiveFieldOfView(.65f, aspect, .1f, 100);
+        // В меню оставляем левую часть кадра для выбора режима.
+        if (preview) projection.M31 = -.31f;
+        _camera = view * projection;
     }
 
     private void DrawContents(Portion?[] slots, int? selected, int? hover, float slide, float dt)

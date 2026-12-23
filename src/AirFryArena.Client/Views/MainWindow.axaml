@@ -7,6 +7,7 @@
         mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="700"
         x:Class="AirFryArena.Client.Views.MainWindow"
         x:DataType="vm:MainViewModel"
+        RenderOptions.BitmapInterpolationMode="None"
         Width="1160" Height="742"
         MinWidth="860" MinHeight="570"
         WindowStartupLocation="CenterScreen"
@@ -32,9 +33,9 @@
     </Window.DataTemplates>
 
     <Grid>
-        <Grid IsVisible="{Binding !InGame}" ColumnDefinitions="47*,53*" Margin="32,10">
-            <Image Grid.Column="1" Source="/Assets/Hero.png" Stretch="Uniform"
-                   MaxWidth="720" MaxHeight="720" IsHitTestVisible="False" />
+        <Grid IsVisible="{Binding !InGame}" IsHitTestVisible="False">
+            <Image Source="/Assets/Hero.png" HorizontalAlignment="Right" Width="560" IsVisible="{Binding !#Kitchen.Ready}"/>
+            <views:AirFryerSceneControl x:Name="Kitchen" Preview="True"/>
         </Grid>
         <ContentControl Content="{Binding CurrentScreen}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
     </Grid>

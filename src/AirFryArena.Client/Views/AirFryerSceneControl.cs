@@ -64,6 +64,8 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
         RequestNextFrameRendering();
     }
 
+    public bool Preview { get; set; }
+
     private SceneRenderer? _scene;
     private int? _hover;
 
@@ -112,7 +114,7 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
             GL.LoadBindings(new Bindings(gl));
             if (GlVersion.Type == GlProfileType.OpenGL) OpenTK.Graphics.OpenGL4.GL.LoadBindings(new Bindings(gl));
             _scene = new SceneRenderer();
-            _scene.Initialize(GlVersion.Type == GlProfileType.OpenGLES);
+            _scene.Initialize(GlVersion.Type == GlProfileType.OpenGLES, Preview);
         }
         catch (Exception error)
         {
@@ -130,7 +132,7 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
         if (_scene == null || size.Width <= 0 || size.Height <= 0) return;
         var game = DataContext as GameViewModel;
         var selected = game?.SelectedIngredient?.Slot ?? game?.SelectedSlot;
-        int temperature = (int)Math.Round(Board?.AirTemperature ?? 0);
+        int temperature = (int)Math.Round(Board?.AirTemperature ?? (Preview ? 180 : 0));
         _scene.Render(fb, size.Width, size.Height, Board?.BasketOpen == true, temperature, _slots, selected, _hover);
         if (_scene.IsMoving) RequestNextFrameRendering();
         if (!Ready) Ready = true;
@@ -141,11 +143,13 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
         _scene?.Dispose();
         _scene = null;
         Ready = false;
+        Ready = false;
     }
 
     protected override void OnOpenGlLost()
     {
         _scene = null;
+        Ready = false;
         Ready = false;
     }
 }

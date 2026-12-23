@@ -22,7 +22,8 @@ public class IngredientViewModel(Guid id, IngredientKind kind) : ViewModelBase
             using var stream = AssetLoader.Open(new Uri($"avares://AirFryArena/Assets/{k}.png"));
             return new Bitmap(stream);
         });
-    public Bitmap Icon => Icons[Kind];
+    public static Bitmap IconFor(IngredientKind kind) => Icons[kind];
+    public Bitmap Icon => IconFor(Kind);
     public bool Ready => Doneness >= Core.Models.Product.ReadyThreshold;
     public string CrustText => $"{Crust:P0}";
     public string BurnText => $"{Burn:P0}";

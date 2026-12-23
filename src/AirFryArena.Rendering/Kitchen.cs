@@ -15,7 +15,7 @@ internal sealed class Kitchen
     private static readonly Vector3 Oak = new(.76f, .39f, .14f);
     private static readonly Vector3 Steel = new(.76f, .74f, .68f);
 
-    public static float[] Furnish()
+    public static float[] Furnish(bool preview)
     {
         var scene = new Kitchen();
         // Боковая решётка с нижней металлической кромкой.
@@ -25,18 +25,25 @@ internal sealed class Kitchen
             scene.Box(new(1.34f, y, .06f), new(.018f, .06f, 1.26f), Ink);
             scene.Box(new(1.35f, y - .03f, .06f), new(.014f, .012f, 1.22f), new(.42f, .45f, .5f));
         }
-        scene._pose = Matrix4x4.CreateRotationY(.65f) * Matrix4x4.CreateTranslation(-2.67f, .02f, 1.26f);
+        // В главном меню предметы собраны ближе к грилю, чтобы освободить место для кнопок.
+        scene._pose = Matrix4x4.CreateRotationY(.65f) *
+            (preview ? Matrix4x4.CreateScale(.76f) * Matrix4x4.CreateTranslation(-1.32f, .02f, 1.97f)
+                     : Matrix4x4.CreateTranslation(-2.67f, .02f, 1.26f));
         scene.Player();
-        scene._pose = Matrix4x4.CreateTranslation(-4.96f, .02f, .34f);
+        scene._pose = preview ? Matrix4x4.CreateTranslation(-2.01f, .02f, .79f)
+                              : Matrix4x4.CreateTranslation(-4.96f, .02f, .34f);
         scene.Basil();
         scene._pose = Matrix4x4.CreateTranslation(3.64f, .02f, -.98f);
         scene.Shaker(Paper);
         scene._pose = Matrix4x4.CreateTranslation(4.14f, .02f, -.88f);
         scene.Shaker(new(.23f, .115f, .07f));
-        scene._pose = Matrix4x4.CreateRotationY(.5f) * Matrix4x4.CreateTranslation(2.94f, .02f, .38f);
+        scene._pose = Matrix4x4.CreateRotationY(.5f) *
+            (preview ? Matrix4x4.CreateScale(.8f) * Matrix4x4.CreateTranslation(2.13f, .02f, .93f)
+                     : Matrix4x4.CreateTranslation(2.94f, .02f, .38f));
         scene.Board();
         scene._pose = Matrix4x4.CreateRotationX(-.21f) * Matrix4x4.CreateRotationY(.08f)
-            * Matrix4x4.CreateTranslation(2.57f, .049f, -.57f);
+            * (preview ? Matrix4x4.CreateScale(.82f) * Matrix4x4.CreateTranslation(2.06f, .044f, -.26f)
+                       : Matrix4x4.CreateTranslation(2.57f, .049f, -.57f));
         scene.Cookbook();
         scene._pose = Matrix4x4.CreateTranslation(-6.12f, 2.64f, WallZ);
         scene.Utensils();

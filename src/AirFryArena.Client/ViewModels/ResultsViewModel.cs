@@ -14,13 +14,15 @@ public class ResultsViewModel : ViewModelBase
         IsNetwork = isNetwork;
         Score = result.Scores.GetValueOrDefault(playerId);
         OpponentScore = result.Scores.GetValueOrDefault(opponentId);
+        Won = isNetwork && !result.IsDraw && result.WinnerPlayerId == playerId;
         Title = !isNetwork ? "Тренировка завершена"
             : result.IsDraw ? "Ничья"
-            : result.WinnerPlayerId == playerId ? "Победа!"
+            : Won ? "Победа!"
             : "Поражение";
         _main = main;
     }
 
+    public bool Won { get; }
     public string Title { get; }
     public string PlayerName { get; }
     public string OpponentName { get; }

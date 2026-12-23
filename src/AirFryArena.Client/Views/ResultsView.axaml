@@ -1,28 +1,35 @@
 <UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:AirFryArena.Client.ViewModels"
-             x:Class="AirFryArena.Client.Views.ResultsView" x:DataType="vm:ResultsViewModel">
-    <Grid ColumnDefinitions="47*,53*" Margin="32,0">
-        <StackPanel VerticalAlignment="Center" MaxWidth="422" Margin="14" Spacing="18">
-            <TextBlock Classes="label good" Text="ИТОГИ РАУНДА"/>
-            <TextBlock Text="{Binding Title}" Classes="h1"/>
-            <Border Classes="panel">
-                <StackPanel Spacing="8">
-                    <TextBlock Text="ВАШИ ОЧКИ" Classes="label"/>
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <TextBlock Text="{Binding PlayerName}" Classes="h2 name"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Score}" FontSize="44" Classes="good" FontWeight="Black"/>
-                    </Grid>
-                    <Border IsVisible="{Binding IsNetwork}" Height="1" Background="{StaticResource Line}"/>
-                    <TextBlock Text="ОЧКИ СОПЕРНИКА" Classes="label" IsVisible="{Binding IsNetwork}"/>
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding IsNetwork}">
-                        <TextBlock Text="{Binding OpponentName}" Classes="h2 name"/>
-                        <TextBlock Grid.Column="1" Text="{Binding OpponentScore}" FontSize="36" FontWeight="Bold"/>
-                    </Grid>
+        xmlns:views="using:AirFryArena.Client.Views"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AirFryArena.Client.ViewModels"
+        x:Class="AirFryArena.Client.Views.ResultsView" x:DataType="vm:ResultsViewModel">
+    <Grid Background="#85062524">
+        <Viewbox StretchDirection="DownOnly" Margin="16">
+            <views:PixelBorder Width="555" Classes="panel" Padding="25">
+                <StackPanel Spacing="14">
+                    <Image Source="/Assets/Trophy.png" Height="95"/>
+                    <TextBlock Classes="label good" HorizontalAlignment="Center" Text="ИТОГИ РАУНДА"/>
+                    <TextBlock Text="{Binding Title}" Classes="h1" HorizontalAlignment="Center"/>
+                    <Border Padding="16" Background="{StaticResource Raised}" CornerRadius="8">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="ВАШИ ОЧКИ" Classes="label"/>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <TextBlock Text="{Binding PlayerName}" Classes="h2 name"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Score}" FontSize="44" Classes="good" FontWeight="Black"/>
+                            </Grid>
+                            <Border IsVisible="{Binding IsNetwork}" Height="1" Background="{StaticResource Line}"/>
+                            <TextBlock Text="ОЧКИ СОПЕРНИКА" Classes="label" IsVisible="{Binding IsNetwork}"/>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding IsNetwork}">
+                                <TextBlock Text="{Binding OpponentName}" Classes="h2 name"/>
+                                <TextBlock Grid.Column="1" Text="{Binding OpponentScore}" FontSize="36" FontWeight="Bold"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                    <Button IsVisible="{Binding !IsNetwork}" Classes="big primary" Content="Ещё тренировка" Command="{Binding Again}"/>
+                    <Button Classes="big" Classes.primary="{Binding IsNetwork}" Content="В главное меню" Command="{Binding Menu}"/>
                 </StackPanel>
-            </Border>
-            <Button IsVisible="{Binding !IsNetwork}" Classes="big primary" Content="Ещё тренировка" Command="{Binding Again}"/>
-            <Button Classes="big" Classes.primary="{Binding IsNetwork}" Content="В главное меню" Command="{Binding Menu}"/>
-        </StackPanel>
+            </views:PixelBorder>
+        </Viewbox>
+        <Canvas Name="Confetti" IsVisible="{Binding Won}" ClipToBounds="True" IsHitTestVisible="False"/>
     </Grid>
 </UserControl>
