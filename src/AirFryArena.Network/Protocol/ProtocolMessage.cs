@@ -76,7 +76,8 @@ public enum PlayerActionKind
     SetTemperature,
     OpenBasket,
     CloseBasket,
-    SubmitOrder
+    SubmitOrder,
+    DiscardFromPlate
 }
 
 public enum IngredientKind

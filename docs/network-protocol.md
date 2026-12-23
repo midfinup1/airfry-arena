@@ -1,4 +1,4 @@
-# Сетевой протокол: версия 2
+# Сетевой протокол: версия 3
 
 ## Упаковка
 
@@ -15,7 +15,7 @@ TCP — поток байтов. Одно чтение не соответств
 ## Конверт
 
     {
-      "protocolVersion": 2,
+      "protocolVersion": 3,
       "messageId": "11111111-1111-1111-1111-111111111111",
       "message": {
         "type": "clientHello",
@@ -43,7 +43,7 @@ protocolVersion, messageId и message обязательны. Идентифик
 
 У playerAction предусмотрены ingredientId, slotIndex, temperature и ingredient.
 Типы действий: addIngredient, moveIngredient, flipIngredient, takeIngredient,
-returnIngredient, setTemperature, openBasket, closeBasket, submitOrder.
+returnIngredient, discardFromPlate, setTemperature, openBasket, closeBasket, submitOrder.
 Типы продуктов: chicken, potato, broccoli.
 
 ## Порядок обмена
@@ -57,8 +57,10 @@ returnIngredient, setTemperature, openBasket, closeBasket, submitOrder.
 score, order (текст заказа) и необязательный объект details для данных о приготовлении.
 
 Ведущий определяет автора команды по соединению. Повторный commandId одного игрока
-отклоняется. Для добавления нужны ingredient и slotIndex, для перемещения и возврата
-нужны ingredientId и slotIndex, для переворота и извлечения нужен ingredientId.
+отклоняется. Для добавления нужен ingredient, для перемещения нужны ingredientId и slotIndex.
+При добавлении и возврате без slotIndex ведущий выбирает первое свободное место.
+Для переворота, извлечения, возврата и удаления с тарелки нужен ingredientId.
+Команда discardFromPlate удаляет только указанную порцию с тарелки отправителя и не меняет счёт.
 Установка температуры требует temperature. Проверки игровых правил выполняет IHostedRound.
 
 После последнего снимка ведущий отправляет matchFinished. Обе стороны сверяют

@@ -88,10 +88,11 @@ public static class MessageSerializer
 
     private static bool HasRequiredArguments(PlayerAction action) => action.Action switch
     {
-        PlayerActionKind.AddIngredient => action.Ingredient != null && action.SlotIndex != null,
-        PlayerActionKind.MoveIngredient or PlayerActionKind.ReturnIngredient =>
+        PlayerActionKind.AddIngredient => action.Ingredient != null,
+        PlayerActionKind.MoveIngredient =>
             action.IngredientId != null && action.SlotIndex != null,
-        PlayerActionKind.FlipIngredient or PlayerActionKind.TakeIngredient => action.IngredientId != null,
+        PlayerActionKind.ReturnIngredient or PlayerActionKind.DiscardFromPlate or
+            PlayerActionKind.FlipIngredient or PlayerActionKind.TakeIngredient => action.IngredientId != null,
         PlayerActionKind.SetTemperature => action.Temperature != null,
         _ => true
     };

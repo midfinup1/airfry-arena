@@ -84,7 +84,8 @@ public partial class MainWindow : Window
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
         if (DataContext is not MainViewModel main || e.Key != Key.Escape) return;
-        if (main.CurrentScreen is GameViewModel { ConfirmExit: true } dialog) dialog.Resume();
+        if (main.CurrentScreen is GameViewModel { ConfirmDiscard: true } discard) discard.CancelDiscard();
+        else if (main.CurrentScreen is GameViewModel { ConfirmExit: true } dialog) dialog.Resume();
         else if (main.CurrentScreen is GameViewModel { BookOpen: true } book) book.HideBook();
         else if (main.CurrentScreen is MainMenuViewModel { RulesOpen: true } menu) menu.HideRules();
         else if (main.CurrentScreen is GameViewModel game && (game.HasSelection || game.SelectedSlot != null))

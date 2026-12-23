@@ -14,9 +14,63 @@
         <SolidColorBrush x:Key="Peach">#AC2E18</SolidColorBrush>
         <SolidColorBrush x:Key="Accent">#994717</SolidColorBrush>
         <SolidColorBrush x:Key="Sky">#103433</SolidColorBrush>
+        <ControlTemplate x:Key="SliderFill" TargetType="RepeatButton">
+            <Grid Background="Transparent">
+                <Border Height="6" VerticalAlignment="Center" Background="#35AC78"/>
+            </Grid>
+        </ControlTemplate>
+        <ControlTemplate x:Key="SliderTrack" TargetType="RepeatButton">
+            <Grid Background="Transparent"/>
+        </ControlTemplate>
     </Application.Resources>
     <Application.Styles>
         <Fluent2Theme />
+        <Style Selector="Slider.heat, Slider.volume">
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="MinHeight" Value="34"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid Background="Transparent">
+                        <Border Height="10" VerticalAlignment="Center" CornerRadius="4"
+                                Background="#E2BC83" BorderBrush="{StaticResource Line}" BorderThickness="2"/>
+                        <Track Name="PART_Track" Margin="2,0" Orientation="Horizontal"
+                               Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                               Value="{TemplateBinding Value, Mode=TwoWay}" IgnoreThumbDrag="True">
+                            <Track.DecreaseButton>
+                                <RepeatButton Name="PART_DecreaseButton" Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MinWidth="0"
+                                              Template="{StaticResource SliderFill}"/>
+                            </Track.DecreaseButton>
+                            <Track.IncreaseButton>
+                                <RepeatButton Name="PART_IncreaseButton" Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MinWidth="0"
+                                              Template="{StaticResource SliderTrack}"/>
+                            </Track.IncreaseButton>
+                            <Track.Thumb>
+                                <Thumb VerticalAlignment="Center" Cursor="Hand">
+                                    <Thumb.Template>
+                                        <ControlTemplate>
+                                            <views:PixelBorder Background="#FFB44F" BorderBrush="{StaticResource Ink}">
+                                                <StackPanel Orientation="Horizontal" Spacing="2" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <Border Width="2" Height="10" Background="{StaticResource Line}"/>
+                                                    <Border Width="2" Height="10" Background="{StaticResource Line}"/>
+                                                </StackPanel>
+                                            </views:PixelBorder>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Slider.heat /template/ Thumb">
+            <Setter Property="Width" Value="24"/>
+            <Setter Property="Height" Value="28"/>
+        </Style>
+        <Style Selector="Slider.volume /template/ Thumb">
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="22"/>
+        </Style>
         <Style Selector="UserControl">
             <Style.Animations>
                 <Animation Duration="0:0:0.18">

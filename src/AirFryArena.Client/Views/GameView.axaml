@@ -4,16 +4,6 @@
         xmlns:views="using:AirFryArena.Client.Views"
         xmlns:net="using:AirFryArena.Network.Protocol"
         x:Class="AirFryArena.Client.Views.GameView" x:DataType="vm:GameViewModel">
-    <UserControl.Resources>
-        <ControlTemplate x:Key="HeatFill" TargetType="RepeatButton">
-            <Grid Background="Transparent">
-                <Border Height="6" VerticalAlignment="Center" Background="#35AC78"/>
-            </Grid>
-        </ControlTemplate>
-        <ControlTemplate x:Key="HeatTrack" TargetType="RepeatButton">
-            <Grid Background="Transparent"/>
-        </ControlTemplate>
-    </UserControl.Resources>
     <UserControl.Styles>
         <Style Selector="ProgressBar.cooking.danger, TextBlock.number.warning">
             <Style.Animations>
@@ -78,46 +68,9 @@
         <Style Selector="ProgressBar.cooking.danger">
             <Setter Property="Foreground" Value="#E04026"/>
         </Style>
-        <Style Selector="Slider.heat">
-            <Setter Property="Height" Value="34"/>
-            <Setter Property="MinHeight" Value="34"/>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Grid Background="Transparent">
-                        <Border Height="10" VerticalAlignment="Center" CornerRadius="4"
-                                Background="#E2BC83" BorderBrush="{StaticResource Line}" BorderThickness="2"/>
-                        <Track Name="PART_Track" Margin="2,0" Orientation="Horizontal"
-                               Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
-                               Value="{TemplateBinding Value, Mode=TwoWay}" IgnoreThumbDrag="True">
-                            <Track.DecreaseButton>
-                                <RepeatButton Name="PART_DecreaseButton" Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MinWidth="0"
-                                              Template="{StaticResource HeatFill}"/>
-                            </Track.DecreaseButton>
-                            <Track.IncreaseButton>
-                                <RepeatButton Name="PART_IncreaseButton" Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MinWidth="0"
-                                              Template="{StaticResource HeatTrack}"/>
-                            </Track.IncreaseButton>
-                            <Track.Thumb>
-                                <Thumb Width="24" Height="28" VerticalAlignment="Center" Cursor="Hand">
-                                    <Thumb.Template>
-                                        <ControlTemplate>
-                                            <views:PixelBorder Background="#FFB44F" BorderBrush="{StaticResource Ink}">
-                                                <StackPanel Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                    <Border Width="2" Height="10" Background="{StaticResource Line}"/>
-                                                    <Border Width="2" Height="10" Background="{StaticResource Line}"/>
-                                                </StackPanel>
-                                            </views:PixelBorder>
-                                        </ControlTemplate>
-                                    </Thumb.Template>
-                                </Thumb>
-                            </Track.Thumb>
-                        </Track>
-                    </Grid>
-                </ControlTemplate>
-            </Setter>
-        </Style>
     </UserControl.Styles>
     <Grid>
+        <Grid IsEnabled="{Binding !ConfirmDiscard}">
         <Grid IsEnabled="{Binding !BookOpen}">
         <Grid IsEnabled="{Binding !ConfirmExit}" RowDefinitions="Auto,*,Auto" ColumnDefinitions="71*,29*" Margin="8" RowSpacing="9" ColumnSpacing="10">
             <views:PixelBorder Grid.ColumnSpan="2" Classes="panel" Padding="12,8,12,10">
@@ -358,7 +311,10 @@
                                 <Button Padding="4" Content="Перевернуть" Command="{Binding Flip}" IsEnabled="{Binding CanHandle}"/>
                                 <Button Grid.Column="1" Classes="purple" Content="На тарелку" Command="{Binding Take}" IsEnabled="{Binding CanTake}"/>
                             </Grid>
-                            <Button Content="Вернуть в корзину" Command="{Binding ReturnToBasket}" IsVisible="{Binding SelectedOnPlate}" IsEnabled="{Binding CanReturn}"/>
+                            <Grid ColumnDefinitions="*,85" ColumnSpacing="6" IsVisible="{Binding SelectedOnPlate}">
+                                <Button Padding="3" Content="Вернуть в корзину" Command="{Binding ReturnToBasket}" IsEnabled="{Binding CanReturn}"/>
+                                <Button Grid.Column="1" Padding="3" Classes="exit" Content="Убрать" Command="{Binding AskDiscard}"/>
+                            </Grid>
                         </StackPanel>
                         </Grid>
                         <TextBlock Text="{Binding PlateProgress, StringFormat='Тарелка   {0}'}" FontSize="19" HorizontalAlignment="Center"/>
@@ -394,6 +350,24 @@
             </views:PixelBorder>
         </Grid>
         </Grid>
+        </Grid>
+        <Border Background="#AD0A2423" IsVisible="{Binding ConfirmDiscard}">
+            <views:PixelBorder Classes="panel" VerticalAlignment="Center" Width="380">
+                <StackPanel Spacing="14">
+                    <TextBlock Text="Убрать порцию с тарелки?" FontSize="21" HorizontalAlignment="Center"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
+                        <Image Source="{Binding SelectedIngredient.Icon, FallbackValue={x:Null}}" Height="36"/>
+                        <TextBlock Text="{Binding SelectedIngredient.Name, FallbackValue=''}"/>
+                        <TextBlock Text="{Binding SelectedIngredient.DonenessText, FallbackValue=''}"/>
+                    </StackPanel>
+                    <TextBlock Classes="muted" HorizontalAlignment="Center" Text="Вернуть эту порцию будет нельзя."/>
+                    <UniformGrid Columns="2">
+                        <Button Margin="4" Classes="primary" Content="Оставить" Command="{Binding CancelDiscard}"/>
+                        <Button Margin="4" Classes="exit" Content="Убрать порцию" Command="{Binding Discard}"/>
+                    </UniformGrid>
+                </StackPanel>
+            </views:PixelBorder>
+        </Border>
         <Border Background="#880A2423" IsVisible="{Binding BookOpen}">
             <views:PixelBorder Width="390" VerticalAlignment="Center" Classes="panel" Padding="22">
                 <StackPanel Spacing="12">

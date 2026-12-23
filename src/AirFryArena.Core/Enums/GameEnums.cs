@@ -23,5 +23,6 @@ public enum GameCommandType
     ReturnToBasket,
     SetTemperature,
     ToggleBasket,
-    SubmitOrder
+    SubmitOrder,
+    DiscardFromPlate
 }

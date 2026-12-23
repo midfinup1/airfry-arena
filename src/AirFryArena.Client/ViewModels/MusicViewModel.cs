@@ -16,6 +16,8 @@ public sealed class MusicViewModel : ViewModelBase
     private bool _open;
     private string? _error;
 
+    private bool _suspended;
+    public bool Suspended { get => _suspended; internal set => Set(ref _suspended, value); }
     public bool Open { get => _open; private set => Set(ref _open, value); }
     public bool HasTracks => _tracks.Length != 0;
     public bool CanPlay => HasTracks && !_busy;

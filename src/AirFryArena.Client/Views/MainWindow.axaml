@@ -38,7 +38,7 @@
             <views:AirFryerSceneControl x:Name="Kitchen" Preview="True"/>
         </Grid>
         <ContentControl Content="{Binding CurrentScreen}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
-        <Button x:Name="MenuMusic" IsVisible="{Binding !InGame}" VerticalAlignment="Top" HorizontalAlignment="Right"
+        <Button x:Name="MenuMusic" IsEnabled="{Binding !Music.Suspended}" IsVisible="{Binding !InGame}" VerticalAlignment="Top" HorizontalAlignment="Right"
                 Classes="small music" Classes.primary="{Binding Music.Playing}" Command="{Binding Music.Toggle}"
                 Height="40" Margin="16" AutomationProperties.Name="Музыка">
             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -46,7 +46,7 @@
                 <TextBlock Text="Музыка"/>
             </StackPanel>
         </Button>
-        <Canvas x:Name="PlayerLayer">
+        <Canvas x:Name="PlayerLayer" IsVisible="{Binding !Music.Suspended}">
             <views:PixelBorder x:Name="Radio" IsVisible="{Binding Music.Open}" Width="224" Height="82"
                                Classes="panel" Padding="8,7,8,9">
                 <Grid RowDefinitions="26,34" RowSpacing="6">
@@ -77,9 +77,11 @@
                         <Button Grid.Column="2" Padding="0" MinWidth="0" Height="32" MinHeight="0" Command="{Binding Music.Next}" IsEnabled="{Binding Music.CanSkip}" AutomationProperties.Name="Следующий трек">
                             <PathIcon Width="12" Height="12" Data="M14 0H17V16H14Z M13 8L0 0V16Z"/>
                         </Button>
-                        <PathIcon Grid.Column="3" Width="14" Height="14" Data="M0 5H4L10 0V16L4 11H0Z M12 4Q17 8 12 12L11 10Q14 8 11 6Z"/>
-                        <Viewbox Grid.Column="4" VerticalAlignment="Center"><Slider Width="112" MinWidth="0" Maximum="100" Value="{Binding Music.Volume, Mode=TwoWay}"
-                                ToolTip.Tip="{Binding Music.Volume, StringFormat='{}{0:0}%'}" AutomationProperties.Name="Громкость музыки"/></Viewbox>
+                        <PathIcon Grid.Column="3" Width="16" Height="14" Foreground="{StaticResource Ink}"
+                                  Data="M0 4H4V2H6V0H8V14H6V12H4V10H0Z M10 4H12V10H10Z M12 0H14V2H12Z M14 2H16V12H14Z M12 12H14V14H12Z"/>
+                        <Slider Grid.Column="4" Classes="volume" Height="32" MinHeight="0" MinWidth="0" Maximum="100"
+                                Cursor="Hand" Value="{Binding Music.Volume, Mode=TwoWay}"
+                                ToolTip.Tip="{Binding Music.Volume, StringFormat='{}{0:0}%'}" AutomationProperties.Name="Громкость музыки"/>
                     </Grid>
                 </Grid>
             </views:PixelBorder>

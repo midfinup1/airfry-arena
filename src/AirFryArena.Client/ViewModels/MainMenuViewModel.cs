@@ -8,11 +8,10 @@ public class MainMenuViewModel(MainViewModel main, string? notice = null) : View
     public bool RulesOpen
     {
         get => _rulesOpen;
-        set => Set(ref _rulesOpen, value);
+        set { if (Set(ref _rulesOpen, value)) main.Music.Suspended = value; }
     }
     public void ShowRules()
     {
-        main.Music.Close();
         RulesOpen = true;
     }
     public void HideRules() => RulesOpen = false;

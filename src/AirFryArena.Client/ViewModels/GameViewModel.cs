@@ -31,6 +31,7 @@ public class GameViewModel : ViewModelBase
     private int _orderSize;
     private int _readyOnPlate;
     private bool _canServe;
+    private TimeSpan _rewardUntil;
 
     public GameViewModel(MainViewModel main, ActiveMatch match)
     {
@@ -115,7 +116,11 @@ public class GameViewModel : ViewModelBase
         private set
         {
             if (!Set(ref _basketOpen, value)) return;
-            if (!value) ClearSelection();
+            if (!value)
+            {
+                Moving = false;
+                SelectedSlot = null;
+            }
             Changed(nameof(BasketText));
             Changed(nameof(BasketButtonText));
             RefreshControls();
@@ -168,7 +173,7 @@ public class GameViewModel : ViewModelBase
 
     public bool SelectedInBasket => SelectedIngredient is { InBasket: true };
     public bool SelectedOnPlate => SelectedIngredient is { InBasket: false };
-    public bool CanAdd => BasketOpen && FreeSlots > 0;
+    public bool CanAdd => BasketOpen && !Moving && FreeSlots > 0;
     public bool CanHandle => BasketOpen && SelectedInBasket;
     public bool CanTake => CanHandle && Plate.Count < Slots.Count;
     public bool CanReturn => CanAdd && SelectedOnPlate;
@@ -186,6 +191,7 @@ public class GameViewModel : ViewModelBase
         private set
         {
             if (!Set(ref _moving, value)) return;
+            Changed(nameof(CanAdd));
             Changed(nameof(Hint));
             Changed(nameof(QuickActions));
         }
@@ -252,20 +258,21 @@ public class GameViewModel : ViewModelBase
     public Task Add(IngredientKind kind)
     {
         if (!CanAdd) return Task.CompletedTask;
-        var target = TargetSlot();
+        // Если место не указано, ведущий выберет свободное при обработке команды.
+        var target = SelectedSlot;
         ClearSelection();
         return SendAsync(PlayerActionKind.AddIngredient, ingredient: kind, slot: target);
     }
     public Task ToggleBasket() => SendAsync(BasketOpen ? PlayerActionKind.CloseBasket : PlayerActionKind.OpenBasket);
     public Task Flip() => CanHandle && !Moving ? SendAsync(PlayerActionKind.FlipIngredient, SelectedIngredient?.Id) : Task.CompletedTask;
     public Task Take() => CanTake && !Moving ? SendAsync(PlayerActionKind.TakeIngredient, SelectedIngredient?.Id) : Task.CompletedTask;
-    public Task ReturnToBasket() => SendAsync(PlayerActionKind.ReturnIngredient, SelectedIngredient?.Id, slot: TargetSlot());
+    public Task ReturnToBasket() => CanReturn ? SendAsync(PlayerActionKind.ReturnIngredient, SelectedIngredient?.Id) : Task.CompletedTask;
     public Task Submit() => SendAsync(PlayerActionKind.SubmitOrder);
     private bool _bookOpen;
     public bool BookOpen
     {
         get => _bookOpen;
-        private set => Set(ref _bookOpen, value);
+        private set { if (Set(ref _bookOpen, value)) _main.Music.Suspended = value; }
     }
     public void ShowBook() => BookOpen = true;
     public void HideBook() => BookOpen = false;
@@ -274,14 +281,35 @@ public class GameViewModel : ViewModelBase
     public bool ConfirmExit
     {
         get => _confirmExit;
-        private set => Set(ref _confirmExit, value);
+        private set { if (Set(ref _confirmExit, value)) _main.Music.Suspended = value; }
     }
 
-    public void AskExit()
+    public void AskExit() => ConfirmExit = true;
+
+    private Guid? _discardId;
+    public bool ConfirmDiscard => _discardId != null;
+    public void AskDiscard()
     {
-        _main.Music.Close();
-        ConfirmExit = true;
+        if (!SelectedOnPlate) return;
+        _discardId = SelectedIngredient!.Id;
+        _main.Music.Suspended = true;
+        Changed(nameof(ConfirmDiscard));
     }
+
+    public void CancelDiscard()
+    {
+        _discardId = null;
+        _main.Music.Suspended = false;
+        Changed(nameof(ConfirmDiscard));
+    }
+
+    public Task Discard()
+    {
+        if (_discardId is not Guid id) return Task.CompletedTask;
+        CancelDiscard();
+        return SendAsync(PlayerActionKind.DiscardFromPlate, id);
+    }
+
     public void Resume() => ConfirmExit = false;
 
     public IReadOnlyList<Avalonia.Media.Imaging.Bitmap> OrderIcons { get; private set; } = [];
@@ -330,9 +358,6 @@ public class GameViewModel : ViewModelBase
         return Task.CompletedTask;
     }
 
-    private int TargetSlot() =>
-        SelectedSlot is { } index && Slots[index].IsEmpty ? index : Slots.FirstOrDefault(slot => slot.IsEmpty)?.Index ?? 0;
-
     private async Task SendAsync(PlayerActionKind action, Guid? ingredientId = null,
         int? slot = null, double? temperature = null, IngredientKind? ingredient = null)
     {
@@ -368,7 +393,12 @@ public class GameViewModel : ViewModelBase
         var other = ReferenceEquals(mine, state.Host) ? state.Guest : state.Host;
         Remaining = TimeSpan.FromMilliseconds(state.RemainingMilliseconds);
         if (mine.Score > Score)
+        {
+            _rewardUntil = Remaining - TimeSpan.FromSeconds(2);
             SetStatus($"Заказ подан! +{mine.Score - Score} очков", false);
+        }
+        else if (ShowReward && Remaining <= _rewardUntil)
+            SetStatus(null, false);
         Score = mine.Score;
         OpponentScore = other.Score;
         Order = mine.Order;
@@ -428,8 +458,9 @@ public class GameViewModel : ViewModelBase
         if (SelectedSlot is { } selected && !Slots[selected].IsEmpty)
             SelectedSlot = null;
 
-        // После отправки на тарелку следующий клик не должен возвращать порцию.
-        if (oldSelection != null && SelectedOnPlate)
+        if (_discardId is Guid pending && !Plate.Any(item => item.Id == pending))
+            CancelDiscard();
+        if ((oldSelection != null && SelectedOnPlate) || (oldSelection == null && SelectedInBasket))
             ClearSelection();
         if (oldCount != _ingredients.Count || oldPlateCount != Plate.Count || oldSelection != SelectedIngredient?.Slot)
             RefreshControls();
@@ -452,8 +483,11 @@ public class GameViewModel : ViewModelBase
             Changed(nameof(PlateProgress));
         }
         Set(ref _canServe, needed.Count == 0 && Plate.Count == ready, nameof(CanServe));
-        var hint = Slots.Any(slot => slot.Ingredient?.Danger == true) ? "Продукт подгорает! Откройте корзину и достаньте его."
+        var hint = Plate.Count == Slots.Count && FreeSlots == 0 && !CanServe
+            ? "Выберите лишнюю порцию на тарелке и нажмите «Убрать»."
+            : Slots.Any(slot => slot.Ingredient?.Danger == true) ? "Продукт подгорает! Откройте корзину и достаньте его."
             : CanServe ? "Всё готово. Подайте заказ!"
+            : (extra || Plate.Any(x => !x.Ready)) && FreeSlots == 0 ? "Корзина полна. Выберите лишнюю порцию на тарелке, чтобы убрать её."
             : extra ? "Верните лишнюю порцию в корзину."
             : Plate.Any(x => !x.Ready) ? "Верните сырые порции в корзину. Готовность нужна от 85%."
             : board.Basket.Any(x => x.Doneness >= AirFryArena.Core.Models.Product.ReadyThreshold)

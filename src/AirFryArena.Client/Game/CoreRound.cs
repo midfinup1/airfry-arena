@@ -55,6 +55,7 @@ public sealed class CoreRound(TimeSpan duration) : IHostedRound
             PlayerActionKind.ReturnIngredient => GameCommandType.ReturnToBasket,
             PlayerActionKind.SetTemperature => GameCommandType.SetTemperature,
             PlayerActionKind.OpenBasket or PlayerActionKind.CloseBasket => GameCommandType.ToggleBasket,
+            PlayerActionKind.DiscardFromPlate => GameCommandType.DiscardFromPlate,
             PlayerActionKind.SubmitOrder => GameCommandType.SubmitOrder,
             _ => throw new ArgumentOutOfRangeException(nameof(command))
         };

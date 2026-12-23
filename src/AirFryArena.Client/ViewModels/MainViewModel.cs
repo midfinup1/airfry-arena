@@ -122,6 +122,7 @@ public class MainViewModel : ViewModelBase
     private void Navigate(ViewModelBase screen)
     {
         Music.Close();
+        Music.Suspended = false;
         var previous = _currentScreen;
         CurrentScreen = screen;
         previous?.Dispose();
