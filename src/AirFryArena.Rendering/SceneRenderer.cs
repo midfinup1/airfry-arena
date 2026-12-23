@@ -323,7 +323,32 @@ public sealed class SceneRenderer : IDisposable
         Draw(_table, Matrix4x4.CreateTranslation(0, .019f, 0), Vector3.One, new(-5, slide, _preview ? 1 : 0));
         Draw(_kitchen, Matrix4x4.Identity, Vector3.One);
         var drawer = Matrix4x4.CreateTranslation(0, 0, slide);
-        if (highlight != KitchenObject.None && _travel == (open ? 1f : 0f))
+        if (highlight == KitchenObject.Fryer && _travel == (open ? 1f : 0f))
+            DrawOutline();
+        Draw(_grip, drawer, Vector3.One);
+        Draw(_body, Matrix4x4.Identity, Vector3.One, new(-2, 0, 0));
+        DrawTemperature(temperature);
+        float Occupied(int index) => slots[index].HasValue ? 1f : 0f;
+        GL.Uniform3(_backRow, Occupied(0), Occupied(1), Occupied(2));
+        GL.Uniform3(_frontRow, Occupied(3), Occupied(4), Occupied(5));
+        Draw(_basket, drawer, Vector3.One, new(-1, 0, 0));
+        DrawContents(slots, selected, hover, slide, dt);
+        DrawSteam(open, temperature, slide, dt);
+
+        // В меню книга и магнитофон находятся на переднем плане. Сохраняем цвет
+        // кухни, но начинаем новый слой глубины для силуэтов и самих предметов.
+        if (_preview) GL.Clear(ClearBufferMask.DepthBufferBit);
+        if (highlight is KitchenObject.Player or KitchenObject.Book && _travel == 0)
+            DrawOutline();
+        Draw(_player, Matrix4x4.Identity, Vector3.One);
+        Draw(_book, Matrix4x4.Identity, Vector3.One);
+        for (int i = 0; i < 3; i++) GL.DisableVertexAttribArray(i);
+        GL.BindBuffer(BufferTarget.ArrayBuffer, 0);
+        GL.UseProgram(0);
+        GL.Disable(EnableCap.DepthTest);
+        if (_vao != 0) OpenTK.Graphics.OpenGL4.GL.BindVertexArray(0);
+
+        void DrawOutline()
         {
             // Рисуем силуэт со сдвигом на три экранные точки. Сама модель закроет середину.
             GL.DepthMask(false);
@@ -344,22 +369,6 @@ public sealed class SceneRenderer : IDisposable
             }
             GL.DepthMask(true);
         }
-        Draw(_player, Matrix4x4.Identity, Vector3.One);
-        Draw(_book, Matrix4x4.Identity, Vector3.One);
-        Draw(_grip, drawer, Vector3.One);
-        Draw(_body, Matrix4x4.Identity, Vector3.One, new(-2, 0, 0));
-        DrawTemperature(temperature);
-        float Occupied(int index) => slots[index].HasValue ? 1f : 0f;
-        GL.Uniform3(_backRow, Occupied(0), Occupied(1), Occupied(2));
-        GL.Uniform3(_frontRow, Occupied(3), Occupied(4), Occupied(5));
-        Draw(_basket, Matrix4x4.CreateTranslation(0, 0, slide), Vector3.One, new(-1, 0, 0));
-        DrawContents(slots, selected, hover, slide, dt);
-        DrawSteam(open, temperature, slide, dt);
-        for (int i = 0; i < 3; i++) GL.DisableVertexAttribArray(i);
-        GL.BindBuffer(BufferTarget.ArrayBuffer, 0);
-        GL.UseProgram(0);
-        GL.Disable(EnableCap.DepthTest);
-        if (_vao != 0) OpenTK.Graphics.OpenGL4.GL.BindVertexArray(0);
     }
 
     private void DrawSteam(bool open, int temperature, float slide, float dt)
