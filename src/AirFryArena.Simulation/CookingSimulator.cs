@@ -5,12 +5,13 @@ using CoreType = AirFryArena.Core.Enums.ProductType;
 
 namespace AirFryArena.Simulation;
 
-// Состояние хранится в Core, а профиль температур узлов 1D-МКЭ привязан к экземпляру Product через ConditionalWeakTable.
+// Состояние хранится в Core, а профили узлов 1D-МКЭ для корзины и продуктов привязаны через ConditionalWeakTable.
 public sealed class CookingSimulator(SimulationSettings settings) : ICookingSimulator
 {
     private readonly ChamberCalculator _chamber = new(settings);
     private readonly ThermalCalculator _thermal = new(settings);
     private readonly ProductCookingCalculator _cooking = new(settings);
+    private readonly ConditionalWeakTable<Basket, IReadOnlyList<double>> _chamberTemperatureProfiles = new();
     private readonly ConditionalWeakTable<Product, IReadOnlyList<double>> _temperatureProfiles = new();
 
     public void InitializeProduct(Product product)
@@ -29,7 +30,17 @@ public sealed class CookingSimulator(SimulationSettings settings) : ICookingSimu
             throw new InvalidOperationException("Шаг симуляции должен быть положительным.");
 
         var basket = player.Basket;
-        var chamber = new AirFryerChamberState(basket.AirTemperature, basket.TargetTemperature, basket.IsOpen);
+        var chamberNodes = _chamberTemperatureProfiles.TryGetValue(basket, out var existingChamberNodes)
+            && existingChamberNodes.Count == _chamber.NodeCount
+            ? existingChamberNodes
+            : _chamber.CreateUniformTemperatureProfile(basket.AirTemperature);
+
+        var chamber = new AirFryerChamberState(
+            basket.AirTemperature,
+            basket.TargetTemperature,
+            basket.IsOpen,
+            chamberNodes);
+
         var fill = _thermal.CalculateBasketFillRatio(basket.Slots.Count(product => product != null));
         while (deltaSeconds > 0)
         {
@@ -44,6 +55,10 @@ public sealed class CookingSimulator(SimulationSettings settings) : ICookingSimu
             chamber = next;
             deltaSeconds -= step;
         }
+
+        if (chamber.AirTemperatureNodesC is not null)
+            _chamberTemperatureProfiles.AddOrUpdate(basket, chamber.AirTemperatureNodesC);
+
         basket.AirTemperature = chamber.CurrentAirTemperatureC;
     }
 

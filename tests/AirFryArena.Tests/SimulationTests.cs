@@ -391,4 +391,32 @@ public sealed class SimulationTests
 
         return sim.GetProductState(id);
     }
+    [Fact]
+    public void ChamberFem_ProducesExpectedSpatialGradient_WhenHeatingAndOpeningBasket()
+    {
+        var settings = CreateSettings();
+        var sim = new AirFryerSimulation(settings, 180.0);
+
+        for (var i = 0; i < 50; i++)
+            sim.Step(0.1);
+
+        var heating = sim.ChamberState;
+        Assert.True(
+            heating.HeaterZoneTemperatureC > heating.DoorZoneTemperatureC,
+            $"При разогреве зона ТЭНа ({heating.HeaterZoneTemperatureC:F1}) должна быть горячее дверцы ({heating.DoorZoneTemperatureC:F1}).");
+        Assert.All(heating.AirTemperatureNodesC!, t => Assert.InRange(t, settings.AmbientTemperatureC, 180.0));
+
+        for (var i = 0; i < 200; i++)
+            sim.Step(0.1);
+
+        sim.SetBasketOpen(true);
+        for (var i = 0; i < 40; i++)
+            sim.Step(0.1);
+
+        var cooling = sim.ChamberState;
+        Assert.True(
+            cooling.HeaterZoneTemperatureC > cooling.DoorZoneTemperatureC,
+            $"При открытой корзине дверца ({cooling.DoorZoneTemperatureC:F1}) должна остывать быстрее зоны ТЭНа ({cooling.HeaterZoneTemperatureC:F1}).");
+        Assert.All(cooling.AirTemperatureNodesC!, t => Assert.InRange(t, settings.AmbientTemperatureC, 180.0));
+    }
 }

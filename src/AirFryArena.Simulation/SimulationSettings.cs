@@ -15,10 +15,13 @@ public sealed class SimulationSettings
     public int FemElementCount { get; init; } = 6;
     public double ThermalTimeScale { get; init; } = 18.0;
 
-    // Смягчённые параметры камеры аэрогриля и загрузки корзины
-    public double ChamberHeatingCoefficient { get; init; } = 0.14;
-    public double ChamberClosedCoolingCoefficient { get; init; } = 0.07;
-    public double ChamberOpenCoolingCoefficient { get; init; } = 0.18;
+    // Физические параметры 1D-МКЭ камеры аэрогриля (x = 0 — зона ТЭНа, x = L — передняя стенка/корзина)
+    public double ChamberDepthMeters { get; init; } = 0.20;
+    public double ChamberVolumetricHeatCapacityJPerM3K { get; init; } = 1200.0;
+    public double ChamberEffectiveConductivityWPerMK { get; init; } = 14.0;
+    public double ChamberHeatingConvectionWPerM2K { get; init; } = 42.0;
+    public double ChamberClosedCoolingConvectionWPerM2K { get; init; } = 18.0;
+    public double ChamberOpenCoolingConvectionWPerM2K { get; init; } = 24.0;
     public int BasketCapacity { get; init; } = Basket.DefaultSlotCount;
     public double MaxLoadHeatingPenalty { get; init; } = 0.35;
 
