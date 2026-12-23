@@ -44,7 +44,12 @@ public partial class MainWindow : Window
 
     private void PlaceRadio()
     {
-        if (!Radio.IsVisible || Radio.Bounds.Height == 0) return;
+        if (!Radio.IsVisible)
+        {
+            _menuPosition = null;
+            return;
+        }
+        if (Radio.Bounds.Height == 0) return;
         Point position;
         if ((InGame ? _gamePosition : _menuPosition) is { } saved)
             position = saved;
@@ -58,7 +63,9 @@ public partial class MainWindow : Window
         }
         else
         {
-            position = new Point(12, PlayerLayer.Bounds.Height - Radio.Bounds.Height - 12);
+            var corner = MenuMusic.TranslatePoint(new Point(MenuMusic.Bounds.Width, MenuMusic.Bounds.Height), PlayerLayer);
+            if (corner == null) return;
+            position = new Point(corner.Value.X - Radio.Bounds.Width, corner.Value.Y + 8);
         }
         position = Clamp(position);
         Canvas.SetLeft(Radio, position.X);

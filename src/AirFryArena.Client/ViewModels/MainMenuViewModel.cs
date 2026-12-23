@@ -2,7 +2,6 @@ namespace AirFryArena.Client.ViewModels;
 
 public class MainMenuViewModel(MainViewModel main, string? notice = null) : ViewModelBase
 {
-    public MusicViewModel Music => main.Music;
     private string _playerName = main.PlayerName;
 
     private bool _rulesOpen;

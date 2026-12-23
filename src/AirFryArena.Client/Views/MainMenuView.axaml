@@ -4,10 +4,7 @@
         xmlns:vm="using:AirFryArena.Client.ViewModels"
         x:Class="AirFryArena.Client.Views.MainMenuView" x:DataType="vm:MainMenuViewModel">
     <Grid ColumnDefinitions="35*,65*" Margin="20,12">
-        <Viewbox IsVisible="{Binding !RulesOpen}" Stretch="Uniform" MaxWidth="510" Classes.withPlayer="{Binding Music.Open}">
-            <Viewbox.Styles>
-                <Style Selector="Viewbox.withPlayer"><Setter Property="Margin" Value="0,0,0,94"/></Style>
-            </Viewbox.Styles>
+        <Viewbox IsVisible="{Binding !RulesOpen}" Stretch="Uniform" MaxWidth="510">
             <StackPanel Width="365">
                 <Grid>
                     <Image Source="/Assets/Logo.png" Width="362" Margin="0,18,0,0"/>

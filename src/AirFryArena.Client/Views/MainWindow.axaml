@@ -38,7 +38,7 @@
             <views:AirFryerSceneControl x:Name="Kitchen" Preview="True"/>
         </Grid>
         <ContentControl Content="{Binding CurrentScreen}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
-        <Button IsVisible="{Binding !InGame}" VerticalAlignment="Top" HorizontalAlignment="Right"
+        <Button x:Name="MenuMusic" IsVisible="{Binding !InGame}" VerticalAlignment="Top" HorizontalAlignment="Right"
                 Classes="small music" Classes.primary="{Binding Music.Playing}" Command="{Binding Music.Toggle}"
                 Height="40" Margin="16" AutomationProperties.Name="Музыка">
             <StackPanel Orientation="Horizontal" Spacing="8">
