@@ -11,10 +11,14 @@ public sealed class SimulationSettings
     public double RoundDurationSeconds { get; init; } = 180.0;
     public double DefaultTimeStepSeconds { get; init; } = 0.1;
 
-    // Параметры камеры аэрогриля и загрузки корзины
-    public double ChamberHeatingCoefficient { get; init; } = 0.20;
-    public double ChamberClosedCoolingCoefficient { get; init; } = 0.08;
-    public double ChamberOpenCoolingCoefficient { get; init; } = 0.35;
+    // Параметры 1D-сетки МКЭ и масштаба физического времени под 3-минутный раунд
+    public int FemElementCount { get; init; } = 6;
+    public double ThermalTimeScale { get; init; } = 18.0;
+
+    // Смягчённые параметры камеры аэрогриля и загрузки корзины
+    public double ChamberHeatingCoefficient { get; init; } = 0.14;
+    public double ChamberClosedCoolingCoefficient { get; init; } = 0.07;
+    public double ChamberOpenCoolingCoefficient { get; init; } = 0.18;
     public int BasketCapacity { get; init; } = Basket.DefaultSlotCount;
     public double MaxLoadHeatingPenalty { get; init; } = 0.35;
 
@@ -31,7 +35,8 @@ public sealed class SimulationSettings
     public double BurntThreshold { get; init; } = 0.65;
 
     // Параметры переворота и равномерности обжарки
-    public double PassiveSideCrustFactor { get; init; } = 0.35;
+    public double PassiveSideConvectionFactor { get; init; } = 0.35;
+    public double PassiveSideCrustFactor { get; init; } = 0.55;
     public double UnevenCookingPenalty { get; init; } = 0.20;
     public double UnflippedBurnPenalty { get; init; } = 0.85;
     public double OverexposedSideCrustThreshold { get; init; } = 0.95;
@@ -53,40 +58,49 @@ public sealed class SimulationSettings
     {
         Products = new Dictionary<ProductType, ProductThermalProfile>
         {
-            // Плотное мясо: прогревается медленнее всего
+            // Плотное мясо (ломтик 16 мм): прогревается медленнее всего, выраженный градиент по толщине
             [ProductType.Chicken] = new ProductThermalProfile(
                 Type: ProductType.Chicken,
                 DisplayName: "Курица",
                 InitialTemperatureC: 8.0,
-                HeatingCoefficient: 0.030,
-                CoolingCoefficient: 0.015,
-                TargetCookingTemperatureC: 145.0,
+                ThicknessMeters: 0.016,
+                VolumetricHeatCapacityJPerM3K: 3_500_000.0,
+                ThermalConductivityWPerMK: 0.50,
+                HeatingConvectionCoefficientWPerM2K: 100.0,
+                CoolingConvectionCoefficientWPerM2K: 30.0,
+                TargetCookingTemperatureC: 130.0,
                 BurnStartTemperatureC: 165.0,
                 CookingSpeedFactor: 1.0,
                 CrustSpeedFactor: 0.9,
                 BurnSpeedFactor: 0.7),
 
-            // Средний темп нагрева, заметно быстрее курицы
+            // Долька картофеля (12 мм): средний темп прогрева
             [ProductType.Potato] = new ProductThermalProfile(
                 Type: ProductType.Potato,
                 DisplayName: "Картофель",
                 InitialTemperatureC: 20.0,
-                HeatingCoefficient: 0.045,
-                CoolingCoefficient: 0.020,
-                TargetCookingTemperatureC: 140.0,
+                ThicknessMeters: 0.012,
+                VolumetricHeatCapacityJPerM3K: 3_600_000.0,
+                ThermalConductivityWPerMK: 0.55,
+                HeatingConvectionCoefficientWPerM2K: 110.0,
+                CoolingConvectionCoefficientWPerM2K: 30.0,
+                TargetCookingTemperatureC: 130.0,
                 BurnStartTemperatureC: 165.0,
                 CookingSpeedFactor: 1.25,
                 CrustSpeedFactor: 1.2,
                 BurnSpeedFactor: 0.9),
 
-            // Легкие соцветия: быстро нагревается и раньше начинает подгорать
+            // Соцветие брокколи (8 мм): малое сечение и высокая пористость, греется быстрее всех
             [ProductType.Broccoli] = new ProductThermalProfile(
                 Type: ProductType.Broccoli,
                 DisplayName: "Брокколи",
                 InitialTemperatureC: 10.0,
-                HeatingCoefficient: 0.075,
-                CoolingCoefficient: 0.035,
-                TargetCookingTemperatureC: 115.0,
+                ThicknessMeters: 0.008,
+                VolumetricHeatCapacityJPerM3K: 3_000_000.0,
+                ThermalConductivityWPerMK: 0.40,
+                HeatingConvectionCoefficientWPerM2K: 95.0,
+                CoolingConvectionCoefficientWPerM2K: 28.0,
+                TargetCookingTemperatureC: 110.0,
                 BurnStartTemperatureC: 165.0,
                 CookingSpeedFactor: 2.2,
                 CrustSpeedFactor: 0.85,

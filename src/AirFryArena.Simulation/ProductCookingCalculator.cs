@@ -83,76 +83,96 @@ public sealed class ProductCookingCalculator
             return state;
         }
 
+        var currentNodes = state.TemperatureNodesC is { Count: > 0 } existing && existing.Count == _thermalCalculator.NodeCount
+            ? existing
+            : _thermalCalculator.CreateUniformTemperatureProfile(state.TemperatureC);
+
         var effectiveAirTemperatureC = state.IsInBasket
             ? chamberAirTemperatureC
             : _settings.AmbientTemperatureC;
 
         var effectiveFillRatio = state.IsInBasket ? basketFillRatio : 0.0;
 
-        var nextTemperatureC = _thermalCalculator.CalculateNextTemperature(
+        var nextNodes = _thermalCalculator.AdvanceTemperatureProfile(
             state.Type,
-            state.TemperatureC,
+            currentNodes,
             effectiveAirTemperatureC,
             deltaSeconds,
+            state.IsInBasket,
+            state.IsFlipped,
             effectiveFillRatio);
+
+        var nextAverageTemperatureC = _thermalCalculator.CalculateAverageTemperature(nextNodes);
 
         if (!state.IsInBasket)
         {
-            return state with { TemperatureC = nextTemperatureC };
+            return state with
+            {
+                TemperatureC = nextAverageTemperatureC,
+                TemperatureNodesC = nextNodes
+            };
         }
 
         var profile = _settings.GetProductProfile(state.Type);
-        var averageTemperatureC = 0.5 * (state.TemperatureC + nextTemperatureC);
+        var coreIndex = nextNodes.Count / 2;
+
+        var avgBottomSurfaceTempC = 0.5 * (currentNodes[0] + nextNodes[0]);
+        var avgTopSurfaceTempC = 0.5 * (currentNodes[^1] + nextNodes[^1]);
+        var avgCoreTempC = 0.5 * (currentNodes[coreIndex] + nextNodes[coreIndex]);
+        var hottestSurfaceTempC = Math.Max(avgBottomSurfaceTempC, avgTopSurfaceTempC);
 
         var nextBottomCrust = state.BottomCrust;
         var nextTopCrust = state.TopCrust;
         var nextCrust = state.Crust;
 
-        if (averageTemperatureC > _settings.CrustStartTemperatureC)
+        var crustSpan = Math.Max(
+            1.0,
+            profile.BurnStartTemperatureC - _settings.CrustStartTemperatureC);
+
+        if (avgBottomSurfaceTempC > _settings.CrustStartTemperatureC)
         {
-            var crustSpan = Math.Max(
-                1.0,
-                profile.BurnStartTemperatureC - _settings.CrustStartTemperatureC);
-            var crustIntensity = Math.Clamp(
-                (averageTemperatureC - _settings.CrustStartTemperatureC) / crustSpan,
+            var bottomIntensity = Math.Clamp(
+                (avgBottomSurfaceTempC - _settings.CrustStartTemperatureC) / crustSpan,
                 0.0,
                 1.5);
-            var crustDelta = _settings.BaseCrustRatePerSecond
+            var sideFactor = state.IsFlipped ? _settings.PassiveSideCrustFactor : 1.0;
+            var bottomDelta = _settings.BaseCrustRatePerSecond
                 * profile.CrustSpeedFactor
-                * crustIntensity
+                * bottomIntensity
+                * sideFactor
                 * deltaSeconds;
-
-            if (state.IsFlipped)
-            {
-                nextTopCrust = Math.Clamp(state.TopCrust + crustDelta, 0.0, 1.0);
-                nextBottomCrust = Math.Clamp(
-                    state.BottomCrust + crustDelta * _settings.PassiveSideCrustFactor,
-                    0.0,
-                    1.0);
-            }
-            else
-            {
-                nextBottomCrust = Math.Clamp(state.BottomCrust + crustDelta, 0.0, 1.0);
-                nextTopCrust = Math.Clamp(
-                    state.TopCrust + crustDelta * _settings.PassiveSideCrustFactor,
-                    0.0,
-                    1.0);
-            }
-
-            nextCrust = 0.5 * (nextBottomCrust + nextTopCrust);
+            nextBottomCrust = Math.Clamp(state.BottomCrust + bottomDelta, 0.0, 1.0);
         }
+
+        if (avgTopSurfaceTempC > _settings.CrustStartTemperatureC)
+        {
+            var topIntensity = Math.Clamp(
+                (avgTopSurfaceTempC - _settings.CrustStartTemperatureC) / crustSpan,
+                0.0,
+                1.5);
+            var sideFactor = state.IsFlipped ? 1.0 : _settings.PassiveSideCrustFactor;
+            var topDelta = _settings.BaseCrustRatePerSecond
+                * profile.CrustSpeedFactor
+                * topIntensity
+                * sideFactor
+                * deltaSeconds;
+            nextTopCrust = Math.Clamp(state.TopCrust + topDelta, 0.0, 1.0);
+        }
+
+        nextCrust = 0.5 * (nextBottomCrust + nextTopCrust);
 
         var crustImbalance = Math.Abs(nextBottomCrust - nextTopCrust);
         var flipCookingFactor = 1.0 - _settings.UnevenCookingPenalty * crustImbalance;
 
+        // Внутренняя готовность определяется прогревом сердцевины (центральный узел сетки МКЭ)
         var nextDoneness = state.Doneness;
-        if (averageTemperatureC > _settings.CookingStartTemperatureC)
+        if (avgCoreTempC > _settings.CookingStartTemperatureC)
         {
             var cookingSpan = Math.Max(
                 1.0,
                 profile.TargetCookingTemperatureC - _settings.CookingStartTemperatureC);
             var cookingIntensity = Math.Clamp(
-                (averageTemperatureC - _settings.CookingStartTemperatureC) / cookingSpan,
+                (avgCoreTempC - _settings.CookingStartTemperatureC) / cookingSpan,
                 0.0,
                 1.5);
 
@@ -167,14 +187,15 @@ public sealed class ProductCookingCalculator
                 1.0);
         }
 
+        // Подгорание определяется перегревом самой горячей поверхности продукта
         var nextBurn = state.Burn;
         var totalBurnIntensity = 0.0;
 
-        if (averageTemperatureC > profile.BurnStartTemperatureC)
+        if (hottestSurfaceTempC > profile.BurnStartTemperatureC)
         {
             var burnSpan = Math.Max(1.0, _settings.BurnTemperatureSpanC);
             var thermalBurnIntensity = Math.Clamp(
-                (averageTemperatureC - profile.BurnStartTemperatureC) / burnSpan,
+                (hottestSurfaceTempC - profile.BurnStartTemperatureC) / burnSpan,
                 0.0,
                 2.0);
             var flipBurnMultiplier = 1.0 + _settings.UnflippedBurnPenalty * crustImbalance;
@@ -182,7 +203,8 @@ public sealed class ProductCookingCalculator
         }
 
         var activeSideCrust = state.IsFlipped ? nextTopCrust : nextBottomCrust;
-        if (averageTemperatureC > _settings.CrustStartTemperatureC
+        var activeSideTempC = state.IsFlipped ? avgTopSurfaceTempC : avgBottomSurfaceTempC;
+        if (activeSideTempC > _settings.CrustStartTemperatureC
             && activeSideCrust >= _settings.OverexposedSideCrustThreshold
             && crustImbalance >= 0.25)
         {
@@ -201,13 +223,14 @@ public sealed class ProductCookingCalculator
 
         return state with
         {
-            TemperatureC = nextTemperatureC,
+            TemperatureC = nextAverageTemperatureC,
             Doneness = nextDoneness,
             Crust = nextCrust,
             Burn = nextBurn,
             Stage = nextStage,
             BottomCrust = nextBottomCrust,
-            TopCrust = nextTopCrust
+            TopCrust = nextTopCrust,
+            TemperatureNodesC = nextNodes
         };
     }
 
