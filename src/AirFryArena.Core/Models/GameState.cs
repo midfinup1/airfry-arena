@@ -20,3 +20,12 @@ public class GameState
         return Orders[player.CurrentOrderIndex % Orders.Count];
     }
 }
+///  победитель или ничья
+public sealed record RoundResult(
+    bool IsDraw,
+    Guid? WinnerId,
+    string? WinnerName,
+    int WinningScore,
+    IReadOnlyList<(Guid PlayerId, string Name, int Score)> Standings
+);
+
