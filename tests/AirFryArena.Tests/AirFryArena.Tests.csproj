@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\AirFryArena.Core\AirFryArena.Core.csproj" />
+    <ProjectReference Include="..\..\src\AirFryArena.Simulation\AirFryArena.Simulation.csproj" />
   </ItemGroup>
 
 </Project>
