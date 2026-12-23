@@ -143,13 +143,11 @@ public sealed class AirFryerSceneControl : OpenGlControlBase
         _scene?.Dispose();
         _scene = null;
         Ready = false;
-        Ready = false;
     }
 
     protected override void OnOpenGlLost()
     {
         _scene = null;
-        Ready = false;
         Ready = false;
     }
 }
