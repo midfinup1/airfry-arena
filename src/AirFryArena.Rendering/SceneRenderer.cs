@@ -124,10 +124,13 @@ public sealed class SceneRenderer : IDisposable
                 vec3 glaze = vec3(0.084, 0.207, 0.194) * shade;
                 glaze += vec3(0.05) * (1.0 - bevel) * fract(uv.y);
                 vec3 tile = mix(vec3(0.035, 0.082, 0.078), glaze, smoothstep(0.005, 0.018, gap));
-                float shadow = contact(p - vec2(2.53, 1.64), vec2(0.94, 0.045));
-                shadow = max(shadow, contact(p - vec2(-6.04, 2.56), vec2(1.16, 0.01)) * 0.6);
+                bool preview = surface.z > 0.5;
+                vec2 shelf = preview ? vec2(2.15, 2.08) : vec2(2.53, 1.64);
+                float shadow = contact(p - shelf, vec2(preview ? 0.77 : 0.94, 0.045));
+                vec2 rack = (p - vec2(preview ? -5.37 : -6.04, 2.56)) / (preview ? 0.81 : 1.0);
+                shadow = max(shadow, contact(rack, vec2(1.16, 0.01)) * 0.6);
                 for (int i = -1; i <= 1; i++) {
-                    vec2 tool = p - vec2(-6.01 + float(i) * 0.78, 1.43);
+                    vec2 tool = rack - vec2(0.03 + float(i) * 0.78, -1.13);
                     shadow = max(shadow, contact(tool * vec2(1.7, 1.0), vec2(0.07, 0.8)) * 0.55);
                 }
                 return tile * (1.0 - 0.55 * shadow) * (0.7 + 0.3 * smoothstep(0.0, 0.5, p.y));
@@ -148,7 +151,7 @@ public sealed class SceneRenderer : IDisposable
                 shadow = max(shadow, contact(p - (menu ? vec2(2.06, -0.26) : vec2(2.57, -0.57)), vec2(0.53, 0.09)));
                 shadow = max(shadow, contact(p - vec2(0.0, surface.y), vec2(0.85, 0.93)) * 0.58);
                 shadow = max(shadow, contact(p - (menu ? vec2(-2.01, 0.79) : vec2(-4.96, 0.34)), vec2(0.23)));
-                shadow = max(shadow, contact(p - vec2(3.89, -0.93), vec2(0.3, 0.06)));
+                shadow = max(shadow, contact(p - (menu ? vec2(2.82, -0.26) : vec2(3.89, -0.93)), vec2(0.3, 0.06)));
                 vec2 board = mat2(0.878, 0.479, -0.479, 0.878) * (p - (menu ? vec2(2.13, 0.93) : vec2(2.94, 0.38)));
                 shadow = max(shadow, contact(board, vec2(0.68, 0.35)));
                 return oak * (1.0 - 0.69 * shadow) * (0.68 + 0.32 * exp(-0.06 * dot(p,p)));
@@ -305,7 +308,7 @@ public sealed class SceneRenderer : IDisposable
         float slide = BasketTravel * eased;
         UpdateCamera((float)width / height, eased, _preview);
         var wall = Matrix4x4.CreateRotationX(MathF.PI / 2) * Matrix4x4.CreateTranslation(0, 0, Kitchen.WallZ);
-        Draw(_wall, wall, Vector3.One, new(-3, 0, 0));
+        Draw(_wall, wall, Vector3.One, new(-3, 0, _preview ? 1 : 0));
         Draw(_table, Matrix4x4.CreateTranslation(0, .019f, 0), Vector3.One, new(-5, slide, _preview ? 1 : 0));
         Draw(_kitchen, Matrix4x4.Identity, Vector3.One);
         Draw(_grip, Matrix4x4.CreateTranslation(0, 0, slide), Vector3.One);
@@ -366,14 +369,16 @@ public sealed class SceneRenderer : IDisposable
         var basketCenter = (SlotCenter(0, BasketTravel) + SlotCenter(5, BasketTravel)) / 2;
         var target = Vector3.Lerp(new(0, 1.65f, .25f), basketCenter, eased);
         var direction = Vector3.Normalize(Vector3.Lerp(new(.38f, .36f, 1), new(0, 3.2f, 1), eased));
-        float distance = float.Lerp(Math.Max(8.35f, 14.2f / aspect), 3.35f / Math.Min(1, aspect), eased);
-        if (preview) distance = Math.Max(8.15f, 13.1f / aspect);
+        float distance = float.Lerp(Math.Max(8.35f, 14.7f / aspect), Math.Max(3.84f, 4.38f / aspect), eased);
+        // Полка находится за грилем и ближе всего к правой границе кадра.
+        // В высоком окне учитываем глубину стены при расчёте отступа.
+        if (preview) distance = Math.Max(8.6f, 19.5f / aspect - 2.4f);
         var eye = target + direction * distance;
         GL.Uniform3(_eye, eye.X, eye.Y, eye.Z);
         var view = Matrix4x4.CreateLookAt(eye, target, Vector3.UnitY);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(.65f, aspect, .1f, 100);
         // В меню оставляем левую часть кадра для выбора режима.
-        if (preview) projection.M31 = -.31f;
+        if (preview) projection.M31 = -.335f;
         _camera = view * projection;
     }
 

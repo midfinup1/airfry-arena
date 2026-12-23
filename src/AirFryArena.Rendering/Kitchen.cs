@@ -33,9 +33,11 @@ internal sealed class Kitchen
         scene._pose = preview ? Matrix4x4.CreateTranslation(-2.01f, .02f, .79f)
                               : Matrix4x4.CreateTranslation(-4.96f, .02f, .34f);
         scene.Basil();
-        scene._pose = Matrix4x4.CreateTranslation(3.64f, .02f, -.98f);
+        scene._pose = preview ? Matrix4x4.CreateScale(.8f) * Matrix4x4.CreateTranslation(2.65f, .02f, -.22f)
+                              : Matrix4x4.CreateTranslation(3.64f, .02f, -.98f);
         scene.Shaker(Paper);
-        scene._pose = Matrix4x4.CreateTranslation(4.14f, .02f, -.88f);
+        scene._pose = preview ? Matrix4x4.CreateScale(.8f) * Matrix4x4.CreateTranslation(2.99f, .02f, -.30f)
+                              : Matrix4x4.CreateTranslation(4.14f, .02f, -.88f);
         scene.Shaker(new(.23f, .115f, .07f));
         scene._pose = Matrix4x4.CreateRotationY(.5f) *
             (preview ? Matrix4x4.CreateScale(.8f) * Matrix4x4.CreateTranslation(2.13f, .02f, .93f)
@@ -45,9 +47,11 @@ internal sealed class Kitchen
             * (preview ? Matrix4x4.CreateScale(.82f) * Matrix4x4.CreateTranslation(2.06f, .044f, -.26f)
                        : Matrix4x4.CreateTranslation(2.57f, .049f, -.57f));
         scene.Cookbook();
-        scene._pose = Matrix4x4.CreateTranslation(-6.12f, 2.64f, WallZ);
+        scene._pose = preview ? Matrix4x4.CreateScale(.81f) * Matrix4x4.CreateTranslation(-5.45f, 2.64f, WallZ)
+                              : Matrix4x4.CreateTranslation(-6.12f, 2.64f, WallZ);
         scene.Utensils();
-        scene._pose = Matrix4x4.CreateTranslation(2.42f, 1.8f, WallZ);
+        scene._pose = preview ? Matrix4x4.CreateScale(.82f) * Matrix4x4.CreateTranslation(2.04f, 2.24f, WallZ)
+                              : Matrix4x4.CreateTranslation(2.42f, 1.8f, WallZ);
         scene.SpiceShelf();
         return scene._vertices.ToArray();
     }
