@@ -19,7 +19,6 @@ public sealed class ActiveMatch : IAsyncDisposable
     public IGameSession Session { get; }
     public StateSnapshot? LatestSnapshot { get; private set; }
     public bool OpponentReady { get; private set; }
-    public bool IsStarted => LatestSnapshot != null;
     public Task<MatchFinished> Completion => _completion ?? throw new InvalidOperationException("Партия не запущена.");
 
     // Вызывается в потоке интерфейса.

@@ -2,10 +2,6 @@ namespace AirFryArena.Simulation;
 
 public readonly record struct RgbColor(byte R, byte G, byte B)
 {
-    public float RNormalized => R / 255f;
-    public float GNormalized => G / 255f;
-    public float BNormalized => B / 255f;
-
     public string ToHex() => $"#{R:X2}{G:X2}{B:X2}";
 
     public static RgbColor Lerp(RgbColor from, RgbColor to, double t)

@@ -152,7 +152,6 @@ public class GameViewModel : ViewModelBase
     public double MaxTemperature => Basket.MaxTemperature;
 
     public int FreeSlots => Slots.Count(slot => slot.IsEmpty);
-    public int PlateCount => Plate.Count;
 
     public IngredientViewModel? SelectedIngredient
     {
