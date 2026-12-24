@@ -36,12 +36,9 @@ public sealed class CoreRound(TimeSpan duration) : IHostedRound
         if (_state.Phase != SessionPhase.Finished)
             return;
 
-        var host = _state.Players[0];
-        var guest = _state.Players[1];
-        var draw = host.Score == guest.Score;
-        var winner = host.Score > guest.Score ? host.Id : guest.Id;
-        Result = new MatchFinished(draw ? null : winner, draw,
-            new() { [host.Id] = host.Score, [guest.Id] = guest.Score });
+        var result = _rules.GetRoundResult(_state);
+        Result = new MatchFinished(result.WinnerId, result.IsDraw,
+            result.Standings.ToDictionary(player => player.PlayerId, player => player.Score));
     }
 
     public string? Apply(Guid playerId, PlayerAction command)
