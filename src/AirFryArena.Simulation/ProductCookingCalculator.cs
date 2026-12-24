@@ -35,27 +35,7 @@ public sealed class ProductCookingCalculator
         ValidateUnitRange(doneness, nameof(doneness), "Готовность");
         ValidateUnitRange(burn, nameof(burn), "Подгорание");
 
-        if (burn >= _settings.BurntThreshold)
-        {
-            return ProductStage.Burnt;
-        }
-
-        if (burn >= _settings.OvercookedBurnThreshold)
-        {
-            return ProductStage.Overcooked;
-        }
-
-        if (doneness >= _settings.ReadyDonenessThreshold)
-        {
-            return ProductStage.Ready;
-        }
-
-        if (doneness >= _settings.CookingStartedDonenessThreshold)
-        {
-            return ProductStage.Cooking;
-        }
-
-        return ProductStage.Raw;
+        return DetermineStageCore(doneness, burn);
     }
 
     public ProductCookingState Advance(
@@ -64,28 +44,25 @@ public sealed class ProductCookingCalculator
         double deltaSeconds,
         double basketFillRatio = 0.0)
     {
-        ArgumentNullException.ThrowIfNull(state);
-        ValidateUnitRange(state.Doneness, nameof(state), "Готовность");
-        ValidateUnitRange(state.Crust, nameof(state), "Корочка");
-        ValidateUnitRange(state.Burn, nameof(state), "Подгорание");
-        ValidateUnitRange(state.BottomCrust, nameof(state), "Нижняя корочка");
-        ValidateUnitRange(state.TopCrust, nameof(state), "Верхняя корочка");
-
-        if (!double.IsFinite(deltaSeconds) || deltaSeconds < 0.0)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(deltaSeconds),
-                "Шаг времени должен быть конечным и неотрицательным.");
-        }
+        ValidateAdvanceInput(state, chamberAirTemperatureC, deltaSeconds, basketFillRatio);
 
         if (deltaSeconds == 0.0)
         {
             return state;
         }
 
+        return AdvanceCore(state, chamberAirTemperatureC, deltaSeconds, basketFillRatio);
+    }
+
+    private ProductCookingState AdvanceCore(
+        ProductCookingState state,
+        double chamberAirTemperatureC,
+        double deltaSeconds,
+        double basketFillRatio)
+    {
         var currentNodes = state.TemperatureNodesC is { Count: > 0 } existing && existing.Count == _thermalCalculator.NodeCount
             ? existing
-            : _thermalCalculator.CreateUniformTemperatureProfile(state.TemperatureC);
+            : OneDimensionalFemHeatSolver.CreateUniformProfile(_settings.FemElementCount, state.TemperatureC);
 
         var effectiveAirTemperatureC = state.IsInBasket
             ? chamberAirTemperatureC
@@ -93,7 +70,7 @@ public sealed class ProductCookingCalculator
 
         var effectiveFillRatio = state.IsInBasket ? basketFillRatio : 0.0;
 
-        var nextNodes = _thermalCalculator.AdvanceTemperatureProfile(
+        var nextNodes = _thermalCalculator.AdvanceTemperatureProfileCore(
             state.Type,
             currentNodes,
             effectiveAirTemperatureC,
@@ -102,7 +79,7 @@ public sealed class ProductCookingCalculator
             state.IsFlipped,
             effectiveFillRatio);
 
-        var nextAverageTemperatureC = _thermalCalculator.CalculateAverageTemperature(nextNodes);
+        var nextAverageTemperatureC = _thermalCalculator.CalculateAverageTemperatureCore(nextNodes);
 
         if (!state.IsInBasket)
         {
@@ -123,7 +100,6 @@ public sealed class ProductCookingCalculator
 
         var nextBottomCrust = state.BottomCrust;
         var nextTopCrust = state.TopCrust;
-        var nextCrust = state.Crust;
 
         var crustSpan = Math.Max(
             1.0,
@@ -159,7 +135,7 @@ public sealed class ProductCookingCalculator
             nextTopCrust = Math.Clamp(state.TopCrust + topDelta, 0.0, 1.0);
         }
 
-        nextCrust = 0.5 * (nextBottomCrust + nextTopCrust);
+        var nextCrust = 0.5 * (nextBottomCrust + nextTopCrust);
 
         var crustImbalance = Math.Abs(nextBottomCrust - nextTopCrust);
         var flipCookingFactor = 1.0 - _settings.UnevenCookingPenalty * crustImbalance;
@@ -219,7 +195,7 @@ public sealed class ProductCookingCalculator
                 1.0);
         }
 
-        var nextStage = DetermineStage(nextDoneness, nextBurn);
+        var nextStage = DetermineStageCore(nextDoneness, nextBurn);
 
         return state with
         {
@@ -232,6 +208,84 @@ public sealed class ProductCookingCalculator
             TopCrust = nextTopCrust,
             TemperatureNodesC = nextNodes
         };
+    }
+
+    private ProductStage DetermineStageCore(double doneness, double burn)
+    {
+        if (burn >= _settings.BurntThreshold)
+        {
+            return ProductStage.Burnt;
+        }
+
+        if (burn >= _settings.OvercookedBurnThreshold)
+        {
+            return ProductStage.Overcooked;
+        }
+
+        if (doneness >= _settings.ReadyDonenessThreshold)
+        {
+            return ProductStage.Ready;
+        }
+
+        if (doneness >= _settings.CookingStartedDonenessThreshold)
+        {
+            return ProductStage.Cooking;
+        }
+
+        return ProductStage.Raw;
+    }
+
+    private void ValidateAdvanceInput(
+        ProductCookingState state,
+        double chamberAirTemperatureC,
+        double deltaSeconds,
+        double basketFillRatio)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ValidateUnitRange(state.Doneness, nameof(state), "Готовность");
+        ValidateUnitRange(state.Crust, nameof(state), "Корочка");
+        ValidateUnitRange(state.Burn, nameof(state), "Подгорание");
+        ValidateUnitRange(state.BottomCrust, nameof(state), "Нижняя корочка");
+        ValidateUnitRange(state.TopCrust, nameof(state), "Верхняя корочка");
+
+        if (!double.IsFinite(state.TemperatureC))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(state),
+                "Температура продукта должна быть конечным числом.");
+        }
+
+        if (state.TemperatureNodesC is { Count: > 0 } nodes && nodes.Count == _thermalCalculator.NodeCount)
+        {
+            for (var i = 0; i < nodes.Count; i++)
+            {
+                if (!double.IsFinite(nodes[i]))
+                {
+                    throw new ArgumentOutOfRangeException(
+                        nameof(state),
+                        "Температуры во всех узлах сетки должны быть конечными числами.");
+                }
+            }
+        }
+
+        if (state.IsInBasket && !double.IsFinite(chamberAirTemperatureC))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(chamberAirTemperatureC),
+                "Температура воздуха должна быть конечным числом.");
+        }
+
+        if (!double.IsFinite(deltaSeconds) || deltaSeconds < 0.0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(deltaSeconds),
+                "Шаг времени должен быть конечным и неотрицательным.");
+        }
+
+        if (state.IsInBasket)
+        {
+            ValidateUnitRange(basketFillRatio, nameof(basketFillRatio), "Заполнение корзины");
+        }
     }
 
     private static void ValidateUnitRange(double value, string paramName, string label)
