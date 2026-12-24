@@ -1,3 +1,4 @@
+using AirFryArena.Client.Services;
 using Miniaudio.Net;
 
 namespace AirFryArena.Client.ViewModels;
@@ -49,10 +50,7 @@ public sealed class MusicViewModel : ViewModelBase
         try
         {
             var current = HasTracks ? _tracks[_index] : null;
-            var folder = Path.Combine(AppContext.BaseDirectory, "Music");
-            var files = Directory.Exists(folder) ? Directory.GetFiles(folder) : [];
-            _tracks = files.Where(f => Path.GetExtension(f).ToLowerInvariant() is ".mp3" or ".wav" or ".flac")
-                .Order(StringComparer.OrdinalIgnoreCase).ToArray();
+            _tracks = MusicLibrary.GetTracks();
             _index = Array.IndexOf(_tracks, current);
             if (_index < 0)
             {
@@ -100,7 +98,7 @@ public sealed class MusicViewModel : ViewModelBase
                 string file = _tracks[_index];
                 _engine ??= await Task.Run(MiniaudioEngine.Create);
                 if (IsDisposed) return;
-                _sound = await Task.Run(() => _engine.CreateSound(file,
+                _sound = await Task.Run(() => _engine.CreateSound(MusicLibrary.GetPlaybackPath(file),
                     SoundInitFlags.Stream | SoundInitFlags.NoSpatialization));
                 if (IsDisposed) return;
             }
@@ -109,7 +107,7 @@ public sealed class MusicViewModel : ViewModelBase
             _playing = true;
             _ = WatchTrackEnd(++_playbackId);
         }
-        catch (Exception ex) when (ex is MiniaudioException or IOException or InvalidOperationException
+        catch (Exception ex) when (ex is MiniaudioException or IOException or UnauthorizedAccessException or InvalidOperationException
             or DllNotFoundException or BadImageFormatException or TypeInitializationException or ArgumentException)
         {
             ReleaseTrack();

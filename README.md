@@ -10,7 +10,7 @@
 
 ## Запуск
 
-**Windows x64** — [скачайте AirFryArena.exe](https://github.com/midfinup1/airfry-arena/releases/download/v1.0.0/AirFryArena.exe) и откройте файл. Устанавливать .NET отдельно не нужно. Для музыки положите MP3, WAV или FLAC в папку `Music` рядом с EXE.
+**Windows x64** — [скачайте AirFryArena.exe](https://github.com/midfinup1/airfry-arena/releases/latest/download/AirFryArena.exe) и откройте файл. Семь треков и .NET уже внутри. Чтобы добавить свои песни, положите MP3, WAV или FLAC в папку `Music` рядом с EXE.
 
 Для запуска из исходников установите .NET SDK 10 и выполните в корне проекта
 
