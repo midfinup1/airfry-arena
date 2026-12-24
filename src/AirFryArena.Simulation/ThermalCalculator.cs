@@ -7,8 +7,34 @@ public sealed class ThermalCalculator
     public ThermalCalculator(SimulationSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+
+        if (settings.FemElementCount < 2)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(settings),
+                "Число конечных элементов должно быть не меньше 2.");
+        }
+
+        if (!double.IsFinite(settings.ThermalTimeScale) || settings.ThermalTimeScale <= 0.0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(settings),
+                "Масштаб физического времени должен быть положительным.");
+        }
+
         _settings = settings;
     }
+
+    public int NodeCount => _settings.FemElementCount + 1;
+
+    public IReadOnlyList<double> CreateInitialTemperatureProfile(ProductType type)
+    {
+        var profile = _settings.GetProductProfile(type);
+        return CreateUniformTemperatureProfile(profile.InitialTemperatureC);
+    }
+
+    public IReadOnlyList<double> CreateUniformTemperatureProfile(double temperatureC) =>
+        OneDimensionalFemHeatSolver.CreateUniformProfile(_settings.FemElementCount, temperatureC);
 
     public double CalculateBasketFillRatio(int activeProductCount)
     {
@@ -42,18 +68,25 @@ public sealed class ThermalCalculator
         return 1.0 - _settings.MaxLoadHeatingPenalty * basketFillRatio;
     }
 
-    public double CalculateNextTemperature(
+    public double CalculateAverageTemperature(IReadOnlyList<double> temperatureNodesC) =>
+        OneDimensionalFemHeatSolver.CalculateAverageTemperature(temperatureNodesC);
+
+    public IReadOnlyList<double> AdvanceTemperatureProfile(
         ProductType type,
-        double currentTemperatureC,
+        IReadOnlyList<double> currentNodesC,
         double airTemperatureC,
         double deltaSeconds,
+        bool isInBasket,
+        bool isFlipped,
         double basketFillRatio = 0.0)
     {
-        if (!double.IsFinite(currentTemperatureC))
+        ArgumentNullException.ThrowIfNull(currentNodesC);
+
+        if (currentNodesC.Count != NodeCount)
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(currentTemperatureC),
-                "Температура продукта должна быть конечным числом.");
+            throw new ArgumentException(
+                $"Ожидалось {NodeCount} узлов сетки МКЭ, получено {currentNodesC.Count}.",
+                nameof(currentNodesC));
         }
 
         if (!double.IsFinite(airTemperatureC))
@@ -74,33 +107,63 @@ public sealed class ThermalCalculator
 
         if (deltaSeconds == 0.0)
         {
-            return currentTemperatureC;
+            return currentNodesC;
         }
 
         var profile = _settings.GetProductProfile(type);
-        var coefficient = airTemperatureC >= currentTemperatureC
-            ? profile.HeatingCoefficient * heatingEfficiency
-            : profile.CoolingCoefficient;
+        var physicalDeltaSeconds = deltaSeconds * _settings.ThermalTimeScale;
 
-        var factor = Math.Exp(-coefficient * deltaSeconds);
-        return airTemperatureC + (currentTemperatureC - airTemperatureC) * factor;
+        var (betaBottom, betaTop) = ResolveBoundaryConvection(
+            profile,
+            currentNodesC[0],
+            currentNodesC[^1],
+            airTemperatureC,
+            isInBasket,
+            isFlipped,
+            heatingEfficiency);
+
+        return OneDimensionalFemHeatSolver.AdvanceStep(
+            currentNodesC,
+            profile.ThicknessMeters,
+            profile.VolumetricHeatCapacityJPerM3K,
+            profile.ThermalConductivityWPerMK,
+            physicalDeltaSeconds,
+            betaBottom,
+            airTemperatureC,
+            betaTop,
+            airTemperatureC);
     }
 
-    public ProductThermalState Advance(
-        ProductThermalState state,
+    private (double BetaBottom, double BetaTop) ResolveBoundaryConvection(
+        ProductThermalProfile profile,
+        double bottomSurfaceTempC,
+        double topSurfaceTempC,
         double airTemperatureC,
-        double deltaSeconds,
-        double basketFillRatio = 0.0)
+        bool isInBasket,
+        bool isFlipped,
+        double heatingEfficiency)
     {
-        ArgumentNullException.ThrowIfNull(state);
+        if (!isInBasket)
+        {
+            return (
+                profile.CoolingConvectionCoefficientWPerM2K,
+                profile.CoolingConvectionCoefficientWPerM2K);
+        }
 
-        var nextTemperatureC = CalculateNextTemperature(
-            state.Type,
-            state.TemperatureC,
-            airTemperatureC,
-            deltaSeconds,
-            basketFillRatio);
+        var activeHeatingBeta = profile.HeatingConvectionCoefficientWPerM2K * heatingEfficiency;
+        var passiveHeatingBeta = activeHeatingBeta * _settings.PassiveSideConvectionFactor;
 
-        return state with { TemperatureC = nextTemperatureC };
+        var bottomHeatingBeta = isFlipped ? passiveHeatingBeta : activeHeatingBeta;
+        var topHeatingBeta = isFlipped ? activeHeatingBeta : passiveHeatingBeta;
+
+        var betaBottom = airTemperatureC >= bottomSurfaceTempC
+            ? bottomHeatingBeta
+            : profile.CoolingConvectionCoefficientWPerM2K;
+
+        var betaTop = airTemperatureC >= topSurfaceTempC
+            ? topHeatingBeta
+            : profile.CoolingConvectionCoefficientWPerM2K;
+
+        return (betaBottom, betaTop);
     }
 }

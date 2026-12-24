@@ -7,8 +7,21 @@ public sealed class ChamberCalculator
     public ChamberCalculator(SimulationSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+
+        if (settings.FemElementCount < 2)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(settings),
+                "Число конечных элементов должно быть не меньше 2.");
+        }
+
         _settings = settings;
     }
+
+    public int NodeCount => _settings.FemElementCount + 1;
+
+    public IReadOnlyList<double> CreateUniformTemperatureProfile(double temperatureC) =>
+        OneDimensionalFemHeatSolver.CreateUniformProfile(_settings.FemElementCount, temperatureC);
 
     public AirFryerChamberState SetTargetTemperature(
         AirFryerChamberState state,
@@ -71,30 +84,56 @@ public sealed class ChamberCalculator
             return state;
         }
 
-        double equilibriumTemperatureC;
-        double coefficient;
+        var currentNodes = state.AirTemperatureNodesC is { Count: > 0 } existing && existing.Count == NodeCount
+            ? existing
+            : CreateUniformTemperatureProfile(state.CurrentAirTemperatureC);
+
+        double leftBeta;
+        double leftExternalTemp;
+        double rightBeta;
+        double rightExternalTemp;
 
         if (state.IsBasketOpen)
         {
-            equilibriumTemperatureC = _settings.AmbientTemperatureC;
-            coefficient = _settings.ChamberOpenCoolingCoefficient;
+            // Корзина открыта: ТЭН отключён (x = 0), конвективное остывание через открытый фронт (x = L)
+            leftBeta = 0.0;
+            leftExternalTemp = _settings.AmbientTemperatureC;
+            rightBeta = _settings.ChamberOpenCoolingConvectionWPerM2K;
+            rightExternalTemp = _settings.AmbientTemperatureC;
         }
         else
         {
-            equilibriumTemperatureC = Math.Clamp(
+            // Корзина закрыта: 3-е КУ на стороне ТЭНа (x = 0), теплоизоляция на дверце (x = L)
+            var clampedTarget = Math.Clamp(
                 state.TargetAirTemperatureC,
                 _settings.MinAirTemperatureC,
                 _settings.MaxAirTemperatureC);
 
-            coefficient = equilibriumTemperatureC >= state.CurrentAirTemperatureC
-                ? _settings.ChamberHeatingCoefficient
-                : _settings.ChamberClosedCoolingCoefficient;
+            leftBeta = clampedTarget >= currentNodes[0]
+                ? _settings.ChamberHeatingConvectionWPerM2K
+                : _settings.ChamberClosedCoolingConvectionWPerM2K;
+            leftExternalTemp = clampedTarget;
+            rightBeta = 0.0;
+            rightExternalTemp = _settings.AmbientTemperatureC;
         }
 
-        var factor = Math.Exp(-coefficient * deltaSeconds);
-        var nextTemperatureC = equilibriumTemperatureC
-            + (state.CurrentAirTemperatureC - equilibriumTemperatureC) * factor;
+        var nextNodes = OneDimensionalFemHeatSolver.AdvanceStep(
+            currentNodes,
+            _settings.ChamberDepthMeters,
+            _settings.ChamberVolumetricHeatCapacityJPerM3K,
+            _settings.ChamberEffectiveConductivityWPerMK,
+            deltaSeconds,
+            leftBeta,
+            leftExternalTemp,
+            rightBeta,
+            rightExternalTemp);
 
-        return state with { CurrentAirTemperatureC = nextTemperatureC };
+        var nextAverageTemperatureC = OneDimensionalFemHeatSolver.CalculateAverageTemperature(nextNodes);
+
+        return state with
+        {
+            CurrentAirTemperatureC = nextAverageTemperatureC,
+            AirTemperatureNodesC = nextNodes
+        };
     }
 }
