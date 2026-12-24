@@ -30,11 +30,22 @@ public sealed class ThermalCalculator
     public IReadOnlyList<double> CreateInitialTemperatureProfile(ProductType type)
     {
         var profile = _settings.GetProductProfile(type);
-        return CreateUniformTemperatureProfile(profile.InitialTemperatureC);
+        return OneDimensionalFemHeatSolver.CreateUniformProfile(
+            _settings.FemElementCount,
+            profile.InitialTemperatureC);
     }
 
-    public IReadOnlyList<double> CreateUniformTemperatureProfile(double temperatureC) =>
-        OneDimensionalFemHeatSolver.CreateUniformProfile(_settings.FemElementCount, temperatureC);
+    public IReadOnlyList<double> CreateUniformTemperatureProfile(double temperatureC)
+    {
+        if (!double.IsFinite(temperatureC))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(temperatureC),
+                "Температура должна быть конечным числом.");
+        }
+
+        return OneDimensionalFemHeatSolver.CreateUniformProfile(_settings.FemElementCount, temperatureC);
+    }
 
     public double CalculateBasketFillRatio(int activeProductCount)
     {
@@ -65,11 +76,22 @@ public sealed class ThermalCalculator
                 "Заполнение корзины должно находиться в диапазоне от 0 до 1.");
         }
 
-        return 1.0 - _settings.MaxLoadHeatingPenalty * basketFillRatio;
+        return CalculateHeatingEfficiencyCore(basketFillRatio);
     }
 
-    public double CalculateAverageTemperature(IReadOnlyList<double> temperatureNodesC) =>
-        OneDimensionalFemHeatSolver.CalculateAverageTemperature(temperatureNodesC);
+    public double CalculateAverageTemperature(IReadOnlyList<double> temperatureNodesC)
+    {
+        ArgumentNullException.ThrowIfNull(temperatureNodesC);
+
+        if (temperatureNodesC.Count < 2)
+        {
+            throw new ArgumentException(
+                "Профиль температуры должен содержать не менее двух узлов.",
+                nameof(temperatureNodesC));
+        }
+
+        return OneDimensionalFemHeatSolver.CalculateAverageTemperature(temperatureNodesC);
+    }
 
     public IReadOnlyList<double> AdvanceTemperatureProfile(
         ProductType type,
@@ -80,37 +102,34 @@ public sealed class ThermalCalculator
         bool isFlipped,
         double basketFillRatio = 0.0)
     {
-        ArgumentNullException.ThrowIfNull(currentNodesC);
-
-        if (currentNodesC.Count != NodeCount)
-        {
-            throw new ArgumentException(
-                $"Ожидалось {NodeCount} узлов сетки МКЭ, получено {currentNodesC.Count}.",
-                nameof(currentNodesC));
-        }
-
-        if (!double.IsFinite(airTemperatureC))
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(airTemperatureC),
-                "Температура воздуха должна быть конечным числом.");
-        }
-
-        if (!double.IsFinite(deltaSeconds) || deltaSeconds < 0.0)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(deltaSeconds),
-                "Шаг времени должен быть конечным и неотрицательным.");
-        }
-
-        var heatingEfficiency = CalculateHeatingEfficiency(basketFillRatio);
+        ValidateAdvanceInput(currentNodesC, airTemperatureC, deltaSeconds, basketFillRatio);
 
         if (deltaSeconds == 0.0)
         {
             return currentNodesC;
         }
 
+        return AdvanceTemperatureProfileCore(
+            type,
+            currentNodesC,
+            airTemperatureC,
+            deltaSeconds,
+            isInBasket,
+            isFlipped,
+            basketFillRatio);
+    }
+
+    internal IReadOnlyList<double> AdvanceTemperatureProfileCore(
+        ProductType type,
+        IReadOnlyList<double> currentNodesC,
+        double airTemperatureC,
+        double deltaSeconds,
+        bool isInBasket,
+        bool isFlipped,
+        double basketFillRatio)
+    {
         var profile = _settings.GetProductProfile(type);
+        var heatingEfficiency = CalculateHeatingEfficiencyCore(basketFillRatio);
         var physicalDeltaSeconds = deltaSeconds * _settings.ThermalTimeScale;
 
         var (betaBottom, betaTop) = ResolveBoundaryConvection(
@@ -132,6 +151,59 @@ public sealed class ThermalCalculator
             airTemperatureC,
             betaTop,
             airTemperatureC);
+    }
+
+    internal double CalculateAverageTemperatureCore(IReadOnlyList<double> temperatureNodesC) =>
+        OneDimensionalFemHeatSolver.CalculateAverageTemperature(temperatureNodesC);
+
+    private double CalculateHeatingEfficiencyCore(double basketFillRatio) =>
+        1.0 - _settings.MaxLoadHeatingPenalty * basketFillRatio;
+
+    private void ValidateAdvanceInput(
+        IReadOnlyList<double> currentNodesC,
+        double airTemperatureC,
+        double deltaSeconds,
+        double basketFillRatio)
+    {
+        ArgumentNullException.ThrowIfNull(currentNodesC);
+
+        if (currentNodesC.Count != NodeCount)
+        {
+            throw new ArgumentException(
+                $"Ожидалось {NodeCount} узлов сетки МКЭ, получено {currentNodesC.Count}.",
+                nameof(currentNodesC));
+        }
+
+        for (var i = 0; i < currentNodesC.Count; i++)
+        {
+            if (!double.IsFinite(currentNodesC[i]))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(currentNodesC),
+                    "Температуры во всех узлах сетки должны быть конечными числами.");
+            }
+        }
+
+        if (!double.IsFinite(airTemperatureC))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(airTemperatureC),
+                "Температура воздуха должна быть конечным числом.");
+        }
+
+        if (!double.IsFinite(deltaSeconds) || deltaSeconds < 0.0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(deltaSeconds),
+                "Шаг времени должен быть конечным и неотрицательным.");
+        }
+
+        if (!double.IsFinite(basketFillRatio) || basketFillRatio < 0.0 || basketFillRatio > 1.0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(basketFillRatio),
+                "Заполнение корзины должно находиться в диапазоне от 0 до 1.");
+        }
     }
 
     private (double BetaBottom, double BetaTop) ResolveBoundaryConvection(

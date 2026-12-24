@@ -4,20 +4,6 @@ internal static class OneDimensionalFemHeatSolver
 {
     public static IReadOnlyList<double> CreateUniformProfile(int elementCount, double temperatureC)
     {
-        if (elementCount < 2)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(elementCount),
-                "Число конечных элементов должно быть не меньше 2.");
-        }
-
-        if (!double.IsFinite(temperatureC))
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(temperatureC),
-                "Температура должна быть конечным числом.");
-        }
-
         var nodes = new double[elementCount + 1];
         Array.Fill(nodes, temperatureC);
         return Array.AsReadOnly(nodes);
@@ -25,15 +11,6 @@ internal static class OneDimensionalFemHeatSolver
 
     public static double CalculateAverageTemperature(IReadOnlyList<double> temperatureNodesC)
     {
-        ArgumentNullException.ThrowIfNull(temperatureNodesC);
-
-        if (temperatureNodesC.Count < 2)
-        {
-            throw new ArgumentException(
-                "Профиль температуры должен содержать не менее двух узлов.",
-                nameof(temperatureNodesC));
-        }
-
         // Точный интеграл кусочно-линейного решения МКЭ по [0, L], делённый на L (формула трапеций)
         var elementCount = temperatureNodesC.Count - 1;
         var sum = 0.5 * (temperatureNodesC[0] + temperatureNodesC[^1]);
@@ -57,32 +34,6 @@ internal static class OneDimensionalFemHeatSolver
         double rightBetaWPerM2K,
         double rightExternalTemperatureC)
     {
-        ArgumentNullException.ThrowIfNull(currentNodesC);
-
-        if (currentNodesC.Count < 3)
-        {
-            throw new ArgumentException(
-                "Сетка 1D-МКЭ должна содержать не менее 3 узлов.",
-                nameof(currentNodesC));
-        }
-
-        for (var i = 0; i < currentNodesC.Count; i++)
-        {
-            if (!double.IsFinite(currentNodesC[i]))
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(currentNodesC),
-                    "Температуры во всех узлах сетки должны быть конечными числами.");
-            }
-        }
-
-        if (!double.IsFinite(deltaSeconds) || deltaSeconds < 0.0)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(deltaSeconds),
-                "Шаг времени должен быть конечным и неотрицательным.");
-        }
-
         if (deltaSeconds == 0.0)
         {
             return currentNodesC;
